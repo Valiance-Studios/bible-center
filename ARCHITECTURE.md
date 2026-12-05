@@ -50,6 +50,8 @@ To do when reached:
 
 - The main bundle is about 1.2 MB because every page loads Firebase and Mantine. Signed-out reading should not need Firestore or Auth up front, so split them out.
 - Add a Content Security Policy once the app's external origins are settled.
+- Move the SCSS modules' `px` font sizes to `rem`, so text follows the browser's text-size setting, as the Modern Web Guidance skill's `respect-os-text-scale` guide asks.
+- Add a skip link to the main content ahead of the header's navigation (WCAG 2.4.1), after its mockup is approved.
 - Check the first phrase search on a real phone, and move indexing to a Web Worker if it is slow.
 - Common topics are a fixed list for now. Later they could follow what people search for, which changes through the year (such as "resurrection" around Easter).
 
