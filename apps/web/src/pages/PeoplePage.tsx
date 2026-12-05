@@ -15,7 +15,7 @@ const ROLE_OPTIONS = STAFF_ROLES.map((role) => ({value: role, label: ROLE_NAMES[
 
 /** You first, then everyone else alphabetically. */
 function sortStaff(staff: readonly StaffMember[], myEmail: string): StaffMember[] {
-  return [...staff].sort(
+  return staff.toSorted(
     (a, b) => Number(b.email === myEmail) - Number(a.email === myEmail) || a.email.localeCompare(b.email),
   );
 }

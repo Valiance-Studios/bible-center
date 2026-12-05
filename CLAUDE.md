@@ -38,6 +38,12 @@ Always apply these principles:
 * Use TypeScript throughout the project, both on the client and server side.
 * Create types and interfaces, inheritance, and abstractions where logical to promote static typing. Avoid `any` being a type where possible.
 
+## Modern Web Guidance
+
+Use the `modern-web-guidance` skill in `.claude/skills/` for custom CSS, browser APIs, accessibility, performance, and security. Its guides are written for plain HTML, CSS, and JavaScript, and often suggest native elements, such as `<dialog>`, popovers, and native form controls.
+
+Build UI components with Mantine. If a native element or a custom component would suit something better than Mantine does, ask before using it.
+
 ## Scripture Copyright
 
 The ESV and other copyrighted translations must never enter this public repository, including test fixtures, seeds, logs and mockups. Use public-domain text or invented text instead. See "ESV Rules" in `ARCHITECTURE.md`.

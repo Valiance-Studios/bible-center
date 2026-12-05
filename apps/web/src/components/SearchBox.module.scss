@@ -5,9 +5,17 @@
   font-weight: 500;
 }
 
+// Kept in the accessibility tree for screen readers, without being drawn.
 .hiddenLabel {
   position: absolute;
-  left: -9999px;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .box {
