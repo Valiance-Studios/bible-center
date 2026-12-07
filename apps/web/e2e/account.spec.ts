@@ -1,6 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {uidOf} from '../../../scripts/emulator-admin.ts';
 import {signInAsNewUser} from './support/auth';
+import {FUNCTION_RESULT_TIMEOUT_MS} from './support/functions';
 
 test("the footer's About and Privacy links sit on the same line", async ({page}) => {
   await page.goto('/');
@@ -61,7 +62,7 @@ test('someone deletes their account from the account menu, after typing delete',
   await dialog.getByRole('textbox', {name: 'Type delete to confirm'}).fill('delete');
   await dialog.getByRole('button', {name: 'Delete account'}).click();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/$/, {timeout: FUNCTION_RESULT_TIMEOUT_MS});
   await expect(page.getByRole('status')).toHaveText(
     'Your account and everything kept for it are deleted. You can still read and search, and create a new account at any time.',
   );
