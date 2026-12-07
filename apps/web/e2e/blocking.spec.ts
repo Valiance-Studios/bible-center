@@ -1,6 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {addReport, createGoogleAccount, setAccountAge, startTopic, uidOf} from '../../../scripts/emulator-admin.ts';
 import {createTestUser, signInAsNewUser} from './support/auth';
+import {FUNCTION_RESULT_TIMEOUT_MS} from './support/functions';
 
 /** Psalm 34:8, the verse each test's topic starts with. */
 const VERSE_ID = '19034008';
@@ -41,7 +42,9 @@ test('an admin blocks an account by email, and unblocks it', async ({page}) => {
     .fill('nobody-here@example.com');
   await section.getByRole('button', {name: 'Block account'}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Block'}).click();
-  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('No account uses nobody-here@example.com.');
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('No account uses nobody-here@example.com.', {
+    timeout: FUNCTION_RESULT_TIMEOUT_MS,
+  });
   await page.getByRole('dialog').getByRole('button', {name: 'Cancel'}).click();
 
   await section
@@ -54,7 +57,9 @@ test('an admin blocks an account by email, and unblocks it', async ({page}) => {
 
   await expect(dialog.getByRole('checkbox', {name: /Also remove its upvotes/})).toBeChecked();
   await dialog.getByRole('button', {name: 'Block'}).click();
-  await expect(section.getByRole('status')).toHaveText(`Blocked ${target.email}.`);
+  await expect(section.getByRole('status')).toHaveText(`Blocked ${target.email}.`, {
+    timeout: FUNCTION_RESULT_TIMEOUT_MS,
+  });
   await expect(section.getByText(target.email, {exact: true})).toBeVisible();
   await expect(
     section.getByText(/^Blocked [A-Z][a-z]+ \d{1,2}, \d{4} by you\. Their content was removed\.$/),
@@ -91,7 +96,7 @@ test('an admin blocks the account behind a report from the Review page, which re
     .click();
 
   // Its report was removed with the rest of its content, so it is no longer waiting.
-  await expect(item).toHaveCount(0);
+  await expect(item).toHaveCount(0, {timeout: FUNCTION_RESULT_TIMEOUT_MS});
   await page.goto('/people');
   await expect(
     page.getByRole('region', {name: 'Blocked accounts'}).getByText(target.email, {exact: true}),
