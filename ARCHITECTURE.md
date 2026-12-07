@@ -331,7 +331,9 @@ The home page shows one verse or short passage each day. An admin can choose it 
 ```mermaid
 flowchart TD
   home["VerseOfTheDay on the home page<br/>dateKeyOf: the viewer's local date"] --> hook["useVerseOfTheDay"]
-  hook -- "chosenDailyVerseQuery" --> doc[("dailyVerses/YYYY-MM-DD")]
+  hook -- "savedChosenDailyVerseQuery" --> saved{"savedDailyVerseFor:<br/>read today in this browser?"}
+  saved -- "No: read it, then saveDailyVerse" --> doc[("dailyVerses/YYYY-MM-DD")]
+  saved -- "Yes" --> chosen
   hook -- "automaticListQuery" --> list["/daily-verses.json on Hosting"]
   doc --> chosen{"Admin chose one?"}
   chosen -- "Yes" --> show["useDailyVerseText: the passage<br/>in the viewer's translation"]
@@ -340,12 +342,14 @@ flowchart TD
   pick --> show
   dialog["SetVerseDialog, admins only"] -- "setDailyVerse" --> doc
   dialog -- "clearDailyVerse: choose automatically" --> doc
+  dialog -- "updateSavedDailyVerse" --> saved
 ```
 
 - **Choosing:** admins get "Set verse of the day" beside the verse, which opens `SetVerseDialog` on today's date. It loads what is set for the chosen date, then offers "Choose automatically" or a verse or passage, checked with `useReferenceSpan` (shared with adding a verse to a topic), and previews what visitors will see. Choosing automatically deletes the date's document. An admin has a `roles/{email}` entry with the `admin` role (see [Roles and Review](#roles-and-review)); `firestore.rules` lets only `isAdmin` write to `dailyVerses`, and `tests/rules/dailyVerses.spec.ts` covers it.
 - **Dates:** each viewer sees the verse for their own date (`dateKeyOf`), so it changes at their midnight. `dayOfLeapYear` gives each month and day a fixed place from 0 to 365, so a date gets the same automatic verse every year, and only February 29 is skipped outside leap years. Everyone on the same date sees the same verse, and nothing runs on a schedule.
 - **Storage:** a `VerseId` range, not text, so the verse appears in the viewer's translation. The list and documents hold no scripture. A document holds `startVerse`, `endVerse`, `setBy` and `setAt`, and a passage stays within one book.
 - **Reading:** anyone can read a single date's document, but not list the collection. If it cannot be read, the automatic pick shows instead, so the home page always has a verse.
+- **Saving in the browser:** the home page keeps its last successful read of the date's document in `localStorage` (`bible-center-verse-of-the-day`, in `savedDailyVerse.ts`), including a date with no choice as `null`, so a returning visitor reads Firestore at most once a date. Only one date is kept, so the viewer's midnight starts a new read, and a failed read is not kept. The trade-off: a visitor who already read a date does not see an admin's later change to it until their next date. An admin's own browser updates its saved copy when they save (`updateSavedDailyVerse`).
 
 Building the automatic list, once:
 

@@ -105,8 +105,13 @@ test('an admin chooses a verse for a date, and leaves it to the automatic list a
   await dialog.getByRole('button', {name: 'Save verse'}).click();
   await expect(dialog).toBeHidden();
 
+  // The visitor's browser keeps the verse it read until their midnight, so only a new visitor sees the change.
   await visitor.reload();
-  await expect(visitor.locator('blockquote')).toHaveText(automaticVerse(date).text);
+  await expect(visitor.locator('blockquote')).toContainText('His mercies never fail');
+
+  const newVisitor = await visitHomeOn(browser, date);
+
+  await expect(newVisitor.locator('blockquote')).toHaveText(automaticVerse(date).text);
 });
 
 test('only admins can set the verse', async ({page}) => {

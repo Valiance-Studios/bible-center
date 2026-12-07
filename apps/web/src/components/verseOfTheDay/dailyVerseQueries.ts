@@ -4,6 +4,7 @@ import {automaticDailyVerse} from '@bible-center/core';
 import {useQuery} from '@tanstack/react-query';
 import {getChosenDailyVerse} from '@/firebase/dailyVerses';
 import {fetchStaticJson} from '@/staticData';
+import {saveDailyVerse, savedDailyVerseFor} from './savedDailyVerse';
 
 /** The automatic list `scripts/build-daily-verses.ts` writes, loaded once. */
 export const automaticListQuery = {
@@ -27,6 +28,26 @@ export function chosenDailyVerseQuery(date: string) {
   };
 }
 
+/**
+ * The chosen verse for the home page's date. The browser keeps the last successful read, so a returning visitor
+ * reads Firestore only once a date, and the next date's read starts at their midnight. A failed read is not kept.
+ */
+function savedChosenDailyVerseQuery(date: string) {
+  const query = chosenDailyVerseQuery(date);
+
+  return {
+    ...query,
+    queryFn: async () => {
+      const verse = await query.queryFn();
+
+      saveDailyVerse(date, verse);
+
+      return verse;
+    },
+    initialData: () => savedDailyVerseFor(date),
+  };
+}
+
 /** The automatic list's pick for a date, for the dialog's preview and when no verse was chosen. */
 export function useAutomaticDailyVerse(date: string) {
   const list = useQuery(automaticListQuery);
@@ -47,7 +68,7 @@ export interface VerseOfTheDay {
  * cannot be loaded, the automatic pick still shows, so the home page always has a verse.
  */
 export function useVerseOfTheDay(date: string): VerseOfTheDay {
-  const chosen = useQuery(chosenDailyVerseQuery(date));
+  const chosen = useQuery(savedChosenDailyVerseQuery(date));
   const automatic = useAutomaticDailyVerse(date);
   const isChosenSettled = chosen.isSuccess || chosen.isError;
   const verse = chosen.data ?? (isChosenSettled ? (automatic.data ?? null) : null);

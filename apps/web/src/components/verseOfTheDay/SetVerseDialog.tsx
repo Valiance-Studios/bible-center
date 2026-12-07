@@ -9,6 +9,7 @@ import {useReferenceSpan} from '@/bible/useReferenceSpan';
 import {clearDailyVerse, setDailyVerse} from '@/firebase/dailyVerses';
 import {useSpanText} from '@/bible/useSpanText';
 import {chosenDailyVerseQuery, useAutomaticDailyVerse} from './dailyVerseQueries';
+import {updateSavedDailyVerse} from './savedDailyVerse';
 import classes from './SetVerseDialog.module.scss';
 
 type Choice = 'automatic' | 'chosen';
@@ -64,6 +65,7 @@ function DailyVerseForm({uid, date, chosen, translation, onClose}: DailyVerseFor
     },
     onSuccess: (next) => {
       queryClient.setQueryData(chosenDailyVerseQuery(date).queryKey, next);
+      updateSavedDailyVerse(date, next);
       onClose();
     },
   });
