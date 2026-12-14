@@ -1,5 +1,7 @@
+import type {HighlightColor} from '@bible-center/core';
 import type {ReactNode} from 'react';
 
+import {HighlightMark} from './HighlightMark';
 import classes from './VerseText.module.scss';
 
 interface VerseTextProps {
@@ -8,7 +10,8 @@ interface VerseTextProps {
   id?: string;
   /** Outlines the verse, for a selection or the verse a link pointed to. */
   isMarked?: boolean;
-  isHighlighted?: boolean;
+  /** The color of a highlight on this verse, if it has one. */
+  highlightColor?: HighlightColor | null;
   /** Shown just before the verse number, such as a bookmark. */
   marker?: ReactNode;
   /** Makes the verse selectable. The number is a real button, so this also works from a keyboard. */
@@ -24,7 +27,7 @@ export function VerseText({
   text,
   id,
   isMarked = false,
-  isHighlighted = false,
+  highlightColor = null,
   marker,
   onSelect,
   isSelected,
@@ -52,7 +55,7 @@ export function VerseText({
       ) : (
         <sup className={classes.number}>{verse}</sup>
       )}
-      {isHighlighted ? <mark className={classes.highlight}>{text}</mark> : text}
+      {highlightColor ? <HighlightMark color={highlightColor}>{text}</HighlightMark> : text}
     </p>
   );
 }

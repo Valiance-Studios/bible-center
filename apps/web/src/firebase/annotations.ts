@@ -1,4 +1,4 @@
-import type {Annotation, AnnotationOrder, AnnotationType} from '@bible-center/core';
+import type {Annotation, AnnotationOrder, AnnotationType, HighlightColor, VerseId} from '@bible-center/core';
 import type {QueryConstraint, QueryDocumentSnapshot} from 'firebase/firestore';
 
 import {
@@ -12,6 +12,7 @@ import {
   startAfter,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {db} from './index';
 import {fetchFromServer} from './serverQuery';
@@ -52,9 +53,17 @@ function annotationsOf(uid: string) {
 }
 
 function toAnnotation(document: QueryDocumentSnapshot): Annotation {
-  const {type, chapterId, startVerse, endVerse, text} = document.data() as NewAnnotation;
+  const {type, chapterId, startVerse, endVerse, text, color} = document.data() as NewAnnotation;
 
-  return {id: document.id, type, chapterId, startVerse, endVerse, ...(text === undefined ? {} : {text})};
+  return {
+    id: document.id,
+    type,
+    chapterId,
+    startVerse,
+    endVerse,
+    ...(text === undefined ? {} : {text}),
+    ...(color === undefined ? {} : {color}),
+  };
 }
 
 export async function listChapterAnnotations(uid: string, chapterId: string): Promise<Annotation[]> {
@@ -98,6 +107,44 @@ export async function addAnnotation(uid: string, annotation: NewAnnotation): Pro
 
 export async function updateNoteText(uid: string, annotationId: string, text: string): Promise<void> {
   await updateDoc(doc(annotationsOf(uid), annotationId), {text, updatedAt: serverTimestamp()});
+}
+
+/** An existing highlight's new verses and color. */
+export interface HighlightUpdate {
+  id: string;
+  startVerse: VerseId;
+  endVerse: VerseId;
+  color: HighlightColor;
+}
+
+/** The writes that change a chapter's highlights; see `paintHighlights` in `@bible-center/core`. */
+export interface HighlightWrites {
+  updates: HighlightUpdate[];
+  creates: NewAnnotation[];
+  removes: string[];
+}
+
+/**
+ * Updates leave the count alone, so they go together in one write. Each new piece and each removal changes the
+ * count, which the rules accept once per write, so those go one after another. New pieces go first: when the list
+ * is full, the change stops before anything is trimmed away.
+ */
+export async function writeHighlights(uid: string, {updates, creates, removes}: HighlightWrites): Promise<void> {
+  for (const annotation of creates) {
+    await addAnnotation(uid, annotation);
+  }
+
+  if (updates.length > 0) {
+    const batch = writeBatch(db);
+
+    for (const {id, startVerse, endVerse, color} of updates) {
+      batch.update(doc(annotationsOf(uid), id), {startVerse, endVerse, color, updatedAt: serverTimestamp()});
+    }
+
+    await batch.commit();
+  }
+
+  await removeAnnotations(uid, removes);
 }
 
 export async function removeAnnotation(uid: string, annotationId: string): Promise<void> {

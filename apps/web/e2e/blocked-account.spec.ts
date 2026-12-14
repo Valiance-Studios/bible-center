@@ -34,7 +34,7 @@ test('a blocked account sees why the reader has no highlight tools, and can stil
   await expect(
     page.getByText('Your account is blocked, so you cannot highlight, bookmark or add notes.'),
   ).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Highlight', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Highlight yellow'})).toHaveCount(0);
   await expect(page.getByRole('group', {name: /^Actions for /}).getByRole('link', {name: 'Memorize'})).toBeVisible();
 });
 

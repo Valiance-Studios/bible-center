@@ -12,7 +12,9 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Security: Firestore rules and indexes, App Check, two-step sign-in for staff, refusing temporary emails, write limits | Built and released; see [Security](#security) |
 | Environments: staging (`vs-bible-center-dev`) and production (`vs-bible-center-prod`, at `vs-bible-center.web.app`), CI in `.github/workflows/ci.yml` | Live. Production was first released November 16, 2026. Merging to `main` releases to both, automatically since #39; see [Releasing](#releasing) |
 | Design mockups for V1 | Approved |
-| Boards | Next: design and mockups first |
+| Highlight colors | Built on `feature/highlight-colors`. Run the migration on both projects once it releases; see [Highlights From Before Colors](#highlights-from-before-colors) |
+| Bookmark collections | Next. Mockups approved |
+| Boards | After bookmark collections: design and mockups first |
 | AI topic suggestions | After boards |
 | ESV | After AI suggestions, once Crossway approves the API key |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
@@ -30,9 +32,11 @@ Last updated November 16, 2026.
 
 V1 is complete. Build what comes after it one branch at a time, from `main` or from the latest unmerged branch, in this order:
 
-1. **Boards;** see [Scope](#scope). They have no design or mockups yet, so those come first.
-2. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
-3. **ESV:** once Crossway approves the key; see [ESV Rules](#esv-rules).
+1. **Highlight colors:** built. After it releases, run `scripts/migrate-highlight-colors.ts` on staging and then production; see [Highlights From Before Colors](#highlights-from-before-colors).
+2. **Bookmark collections:** the mockups are approved (`ReaderBookmarkCollections`, `MyVersesCollections` and their phone versions). Bookmarks go into named collections, a verse can be in several, and a new user's first bookmark goes into one named "Bookmarks". The bookmark popover lists every collection with none checked. Deleting a collection deletes its bookmarks through a new callable `deleteCollection` function, which needs its own service accounts and the deploy accounts' Cloud Functions Admin role in both projects first. Existing bookmarks move into "Bookmarks" with a migration script.
+3. **Boards;** see [Scope](#scope). They have no design or mockups yet, so those come first.
+4. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
+5. **ESV:** once Crossway approves the key; see [ESV Rules](#esv-rules).
 
 Later, if there is demand: plugins, and embeddings for search by meaning.
 
@@ -103,6 +107,11 @@ To do when reached:
 | `TwoStepSetup.dc.html` | Staff set up two-step sign-in from the Review or People page |
 | `TwoStepSignIn.dc.html` | The authenticator app's code at sign-in |
 | `SignUpRefused.dc.html` | A sign-up from a temporary email service refused |
+| `ReaderHighlightColors.dc.html` | The reader's five highlight swatches, and changing or removing a highlight's color |
+| `ReaderBookmarkCollections.dc.html` | Bookmarking a verse to one or more collections, or a new one |
+| `MyVersesCollections.dc.html` | My verses' collection picker, with renaming, creating and deleting a collection |
+| `PhoneReaderCollections.dc.html` | The swatches and the bookmark sheet on a phone |
+| `PhoneMyVersesCollections.dc.html` | A collection on My verses on a phone, with its menu |
 
 The canvas is the source of truth for the design. To work from it in a new session, read `project/canvas.json` and any `project/<artboard>` from that URL with the Artifact tool. The design language is in [UI.md](docs/UI.md#design-language).
 
@@ -123,6 +132,8 @@ Bible Center is a free, public, one-stop Bible resource. The [README](README.md)
 - Google sign-in and email/password registration, open to anyone with a verified email.
 - Memorize scripture with flash cards and fading words, and keep a memory list; see [Memorization](#memorization).
 - An About dialog with the data credits.
+
+**After V1: highlight colors and bookmark collections.** Highlights in five colors, and bookmarks grouped into named collections that My verses can switch between, rename and delete. They come before boards.
 
 **After V1: AI topic suggestions and the ESV.** Both are designed below, and come after boards.
 
@@ -285,6 +296,7 @@ erDiagram
     string startVerse "bbcccvvv"
     string endVerse "bbcccvvv"
     string text "notes only, up to 2000 characters"
+    string color "highlights only: yellow, green, blue, orange or purple"
     timestamp createdAt
     timestamp updatedAt
   }
@@ -302,9 +314,11 @@ stateDiagram-v2
   Range --> None: annotate or clear
 ```
 
-- **Selecting:** `selectVerse` in `packages/core/src/annotations.ts` implements this state diagram, for taps and for the verse number buttons, which are how keyboards reach it. Dragging across words to copy them does not select a verse. Anyone can select a verse, to see its [original words](#original-languages); only signed-in users with a verified email get the annotation tools. `ReaderPage` holds the selection, so the word panel beside the text can follow it.
+- **Selecting:** `selectVerse` in `packages/core/src/annotations.ts` implements this state diagram, for taps and for the verse number buttons, which are how keyboards reach it. Dragging across words to copy them does not select a verse. Anyone can select a verse, to see its [original words](#original-languages); only signed-in users with a verified email get the annotation tools. `ReaderPage` holds the selection, so the word panel beside the text can follow it. A link to a verse (`#v3`) outlines it until the reader selects a verse; that first tap drops the hash from the URL, so deselecting leaves no outline.
 - **Reading a chapter:** `useChapterAnnotations` queries by `chapterId`, the first five digits of a verse id. A range cannot cross chapters, since the reader shows one at a time.
-- **Toggling:** if a selection overlaps any highlight or bookmark, the action removes every one it touches, even if it extends beyond the selection. Otherwise it adds one. Selecting over a note opens that note for editing.
+- **Highlighting** works like a highlighter pen: only the selected verses change. The tools show a swatch for each of `HIGHLIGHT_COLORS`. When every selected verse is highlighted in one color (`selectionHighlightColor`), that swatch shows as chosen, and choosing it again clears those verses; any other color paints them. `paintHighlights` turns that into writes: a highlight reaching past the selection keeps its other verses, so clearing the middle of one trims it and adds a document for the part after, and pieces of one color that end up side by side, including a highlight just beside the selection, join into one. It reuses the existing documents where it can, so a split is the only change that adds to the [count](#write-limits). `writeHighlights` sends the new pieces first, one transaction each, then every trim and recolor together in one batch, then each removal; so when the list is full, nothing is trimmed away.
+- **Bookmarking:** if a selection overlaps any bookmark, the action removes every one it touches, even if it extends beyond the selection. Otherwise it adds one. Selecting over a note opens that note for editing.
+- **Colors** are stored by name, and the `--bc-highlight-*` tokens in `styles/main.scss` give each a light and a dark shade, so the theme can change them without touching data. `HighlightMark` draws them in the reader and on My verses, which names a highlight's color, such as "Green highlight", so color is never the only sign of it.
 - **Rules:** `firestore.rules` limits access to the owner, with a verified email. It also validates every field, requires server timestamps, keeps both ends of a range in the chapter, and only lets a note's text change. `tests/rules/users.spec.ts` covers this.
 - **Loading:** actions stay disabled until a chapter's annotations load, since they cannot know what is already marked, and could add a duplicate instead of removing. Offline, the Firestore SDK answers queries from its empty cache instead of failing, so `listChapterAnnotations` treats a cached answer as a failure and retries with backoff. That way an outage shows an error rather than looking like having no annotations.
 - **My verses:** `useAnnotationPages` reads 20 annotations at a time through `listAnnotationPage`, with Firestore doing the filtering and ordering, and "Show more" continues from the last one. Recently added orders by `createdAt`, and Bible order by `startVerse` then `endVerse`, since verse ids sort canonically as strings. Each ordering, alone and after a type filter, needs a composite index in `firestore.indexes.json`. The emulators do not check indexes, so a query added without one passes every test and fails only on the hosted project. Each entry loads its chapter in the selected translation through the same `chapterQuery` the reader uses, so a chapter is fetched once however many entries it has. The filter and order live in the URL (`?show=note&order=bible`), so they survive a trip to the reader and back. Removing asks for confirmation first, since a removed note's words cannot be recovered.
@@ -323,6 +337,21 @@ flowchart LR
 ```
 
 - **Limits:** a user can keep up to 5,000 annotations, counted on their `users/{uid}` record; see [Write Limits](#write-limits).
+
+### Highlights From Before Colors
+
+Highlights saved before colors have no `color` field. The rules require one on new highlights, and let only a highlight's `color` and verses (with `updatedAt`) change, which also gives an old highlight its first color whenever part of it changes. Until every old one is migrated, `highlightColorOf` reads a missing color as yellow, the only color there was.
+
+`scripts/migrate-highlight-colors.ts` writes yellow into each highlight with no color, through the Admin SDK; [DEPLOYMENT.md](docs/DEPLOYMENT.md#data-migrations) says how to run it. It reads each user's highlights, and writes only if a highlight is unchanged since it was read, so a color someone chooses while it runs is never overwritten. It is safe to run again. Once it has run on both projects, `highlightColorOf`'s fallback can go, in a later change.
+
+```mermaid
+flowchart LR
+  script["migrate-highlight-colors.ts<br/>--project, --write"] --> users["users (listDocuments)"]
+  users --> query["annotations<br/>where type == highlight"]
+  query --> check{"has color?"}
+  check -- "yes" --> skip["leave it"]
+  check -- "no" --> write["BulkWriter update color: yellow<br/>if lastUpdateTime unchanged"]
+```
 
 ## Verse of the Day
 
@@ -896,7 +925,7 @@ Before finishing a change, check whether it touches a source below, and update t
 | [System Overview](#system-overview) | `firebase.json`, `apps/web/src/firebase/`, `apps/functions/` | Partly built |
 | [Reading Flow](#reading-flow) | `apps/web/src/pages/ReaderPage.tsx`, `apps/web/src/bible/translations.ts`, `scripts/build-bible-data.ts` | Built, ESV planned |
 | [Search](#search) | `apps/web/src/pages/SearchPage.tsx`, `packages/core/src/references.ts`, `apps/web/src/bible/phraseSearch.ts`, `scripts/build-bible-data.ts` | Built |
-| [Annotations](#annotations), data model, selection and pages | `firestore.rules`, `packages/core/src/annotations.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/settings.ts`, `firestore.indexes.json`, `apps/web/src/components/annotationQueryKeys.ts`, `apps/web/src/components/myVerses/`, `apps/web/src/pages/MyVersesPage.tsx` | Built |
+| [Annotations](#annotations), data model, selection and pages | `firestore.rules`, `packages/core/src/annotations.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/components/reader/ChapterVerses.tsx`, `apps/web/src/firebase/settings.ts`, `firestore.indexes.json`, `apps/web/src/components/annotationQueryKeys.ts`, `apps/web/src/components/myVerses/`, `apps/web/src/pages/MyVersesPage.tsx` | Built |
 | [Memorization](#memorization), flow and data model | `packages/core/src/memorize.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/components/memorize/`, `apps/web/src/pages/MemorizePage.tsx`, `apps/web/src/pages/MemorizePracticePage.tsx`, `firestore.rules` | Built |
 | [Verse of the Day](#verse-of-the-day), choosing and building the list | `packages/core/src/dailyVerses.ts`, `apps/web/src/firebase/dailyVerses.ts`, `apps/web/src/components/verseOfTheDay/`, `scripts/build-daily-verses.ts`, `firestore.rules` | Built |
 | [Topic Search](#topic-search) | `packages/core/src/topicScore.ts`, `packages/core/src/topics.ts`, `apps/web/src/pages/TopicPage.tsx`, `suggestVerses` | Built, AI suggestions planned |
@@ -908,5 +937,6 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Two-Step Sign-In](#two-step-sign-in) | `firestore.rules`, `apps/web/src/firebase/twoStep.ts`, `apps/web/src/components/account/TwoStepSetup.tsx`, `apps/web/src/components/RoleGate.tsx`, `apps/web/src/stores/auth.ts`, `apps/functions/src/checkSignUpEmail.ts` | Built |
 | [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
+| [Highlights From Before Colors](#highlights-from-before-colors) | `scripts/migrate-highlight-colors.ts`, `scripts/highlight-colors-migration.ts`, `packages/core/src/annotations.ts`, `firestore.rules` | Built |
 | [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
 | [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |

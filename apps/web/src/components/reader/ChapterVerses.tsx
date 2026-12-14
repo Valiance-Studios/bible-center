@@ -1,10 +1,21 @@
-import type {Annotation, AnnotationType, ChapterRef, Verse, VerseReference, VerseSpan} from '@bible-center/core';
+import type {
+  Annotation,
+  AnnotationType,
+  ChapterRef,
+  HighlightColor,
+  Verse,
+  VerseReference,
+  VerseSpan,
+} from '@bible-center/core';
 
-import {useState} from 'react';
-import {Link} from 'react-router';
+import type {HighlightWrites, NewAnnotation} from '@/firebase/annotations';
+
 import {
   chapterIdOf,
   formatReference,
+  highlightColorOf,
+  paintHighlights,
+  selectionHighlightColor,
   selectVerse,
   spanContains,
   spanOf,
@@ -12,11 +23,16 @@ import {
   verseIdIn,
   WRITE_LIMITS,
 } from '@bible-center/core';
+
+import {useState} from 'react';
+import {Link} from 'react-router';
 import {Alert} from '@mantine/core';
 import {memorizePath} from '@/bible/paths';
 import {BlockedNotice} from '@/components/BlockedNotice';
+import {HIGHLIGHT_COLOR_NAMES} from '@/components/highlightColors';
 import {VerseText} from '@/components/VerseText';
 import {useAuthStore} from '@/stores/auth';
+import {HighlightSwatches} from './HighlightSwatches';
 import {NoteDialog} from './NoteDialog';
 import {useChapterAnnotations} from './useChapterAnnotations';
 import classes from './ChapterVerses.module.scss';
@@ -73,8 +89,18 @@ export function ChapterVerses({
   // A blocked account still sees its annotations, but cannot change them.
   const isBlocked = useAuthStore((state) => isAllowed && state.isBlocked);
   const canAnnotate = isAllowed && !isBlocked;
-  const {annotations, hasLoadError, isLoading, isSaving, hasError, isFull, add, removeAll, updateNote} =
-    useChapterAnnotations(isAllowed ? user?.uid : undefined, reference);
+  const {
+    annotations,
+    hasLoadError,
+    isLoading,
+    isSaving,
+    hasError,
+    isFull,
+    add,
+    removeAll,
+    changeHighlights,
+    updateNote,
+  } = useChapterAnnotations(isAllowed ? user?.uid : undefined, reference);
   // Until annotations load, an action cannot know what is already marked, and could add a duplicate instead of removing.
   const areActionsDisabled = isLoading || isSaving || hasLoadError;
   const [noteEditor, setNoteEditor] = useState<NoteEditor | null>(null);
@@ -103,7 +129,7 @@ export function ChapterVerses({
     }
   }
 
-  function toNewAnnotation(type: AnnotationType, {start, end}: VerseSpan) {
+  function toNewAnnotation(type: AnnotationType, {start, end}: VerseSpan): NewAnnotation {
     return {
       type,
       chapterId: chapterIdOf(reference),
@@ -112,22 +138,64 @@ export function ChapterVerses({
     };
   }
 
-  /** Removes this kind of mark from the selection if it has any, and otherwise adds it. */
-  async function toggle(type: 'highlight' | 'bookmark', existing: Annotation[], span: VerseSpan): Promise<void> {
-    const covering = overlapping(existing, span);
-
+  /** Makes a change to the selection's annotations, then closes the tools. */
+  async function change(run: () => Promise<unknown>): Promise<void> {
     try {
-      if (covering.length > 0) {
-        await removeAll(covering.map(({id}) => id));
-      } else {
-        await add(toNewAnnotation(type, span));
-      }
+      await run();
     } catch {
       // The alert below the chapter says what went wrong, and the selection stays so they can try again.
       return;
     }
 
     finishSelection();
+  }
+
+  /** Removes the selection's bookmarks if it has any, and otherwise adds one. */
+  function toggleBookmark(span: VerseSpan): Promise<void> {
+    const covering = overlapping(bookmarks, span);
+
+    return change(() =>
+      covering.length > 0 ? removeAll(covering.map(({id}) => id)) : add(toNewAnnotation('bookmark', span)),
+    );
+  }
+
+  /**
+   * Highlights the selected verses in a color, or clears them when it is the color they already share. Only the
+   * selected verses change; see `paintHighlights`.
+   */
+  function chooseHighlight(color: HighlightColor, span: VerseSpan): Promise<void> {
+    const plan = paintHighlights(highlights, span, selectionHighlightColor(highlights, span) === color ? null : color);
+    const writes: HighlightWrites = {
+      updates: plan.updates.map(({id, piece}) => ({
+        id,
+        startVerse: verseIdIn(reference, piece.start),
+        endVerse: verseIdIn(reference, piece.end),
+        color: piece.color,
+      })),
+      creates: plan.creates.map((piece) => ({...toNewAnnotation('highlight', piece), color: piece.color})),
+      removes: plan.removes,
+    };
+
+    return change(() => changeHighlights(writes));
+  }
+
+  /** What the tools say about the selection, and how to change its highlight. */
+  function describeSelection(span: VerseSpan): string {
+    const shared = selectionHighlightColor(highlights, span);
+
+    if (canAnnotate && shared) {
+      const name = HIGHLIGHT_COLOR_NAMES[shared].toLowerCase();
+
+      return `${describe(span)} is highlighted ${name}. Choose another color to change it, or ${name} again to remove it.`;
+    }
+
+    if (canAnnotate && overlapping(highlights, span).length > 0) {
+      return `${describe(span)} is partly highlighted, or in more than one color. Choose a color to highlight all of it.`;
+    }
+
+    return span.start === span.end && canAnnotate
+      ? `${describe(span)} selected. Select another verse to make a range.`
+      : `${describe(span)} selected.`;
   }
 
   async function saveNote(text: string): Promise<void> {
@@ -175,6 +243,7 @@ export function ChapterVerses({
       {verses.map(({verse, text}) => {
         const isSelected = selection !== null && spanContains(selection, verse);
         const isBookmarkStart = bookmarks.some((bookmark) => spanOf(bookmark).start === verse);
+        const highlight = highlights.find((each) => spanContains(spanOf(each), verse));
         const verseNotes = notes.filter((note) => spanOf(note).end === verse);
 
         return (
@@ -184,7 +253,7 @@ export function ChapterVerses({
               verse={verse}
               text={text}
               isMarked={isSelected || targetVerse === verse}
-              isHighlighted={highlights.some((highlight) => spanContains(spanOf(highlight), verse))}
+              highlightColor={highlight ? highlightColorOf(highlight) : null}
               marker={isBookmarkStart ? <span className={classes.bookmarkMarker}>{RibbonIcon}</span> : null}
               onSelect={() => tapVerse(verse)}
               isSelected={isSelected}
@@ -208,32 +277,20 @@ export function ChapterVerses({
 
             {selection?.end === verse && (
               <div className={classes.tools} role="group" aria-label={`Actions for ${describe(selection)}`}>
-                <p className={classes.toolsLabel}>
-                  {selection.start === selection.end && canAnnotate
-                    ? `${describe(selection)} selected. Select another verse to make a range.`
-                    : `${describe(selection)} selected.`}
-                </p>
+                <p className={classes.toolsLabel}>{describeSelection(selection)}</p>
                 <div className={classes.toolButtons}>
-                  {wordsTool && (
-                    <button type="button" className={classes.tool} onClick={wordsTool.onClick}>
-                      {wordsTool.label}
-                    </button>
-                  )}
                   {canAnnotate && (
                     <>
+                      <HighlightSwatches
+                        chosen={selectionHighlightColor(highlights, selection)}
+                        disabled={areActionsDisabled}
+                        onChoose={(color) => void chooseHighlight(color, selection)}
+                      />
                       <button
                         type="button"
                         className={classes.tool}
                         disabled={areActionsDisabled}
-                        onClick={() => void toggle('highlight', highlights, selection)}
-                      >
-                        {overlapping(highlights, selection).length > 0 ? 'Remove highlight' : 'Highlight'}
-                      </button>
-                      <button
-                        type="button"
-                        className={classes.tool}
-                        disabled={areActionsDisabled}
-                        onClick={() => void toggle('bookmark', bookmarks, selection)}
+                        onClick={() => void toggleBookmark(selection)}
                       >
                         {overlapping(bookmarks, selection).length > 0 ? 'Remove bookmark' : 'Bookmark'}
                       </button>
@@ -246,6 +303,11 @@ export function ChapterVerses({
                         {overlapping(notes, selection).length > 0 ? 'Edit note' : 'Add note'}
                       </button>
                     </>
+                  )}
+                  {wordsTool && (
+                    <button type="button" className={classes.tool} onClick={wordsTool.onClick}>
+                      {wordsTool.label}
+                    </button>
                   )}
                   <Link className={classes.tool} to={memorizePath(referenceTo(selection))}>
                     Memorize

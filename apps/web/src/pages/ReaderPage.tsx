@@ -57,7 +57,7 @@ interface Study {
 
 function Chapter({reference}: {reference: ChapterRef}) {
   const navigate = useNavigate();
-  const {hash} = useLocation();
+  const {hash, pathname, search} = useLocation();
   const translationId = useTranslationStore((state) => state.translationId);
   const translation = findTranslation(translationId);
   const {book, chapter} = reference;
@@ -144,6 +144,11 @@ function Chapter({reference}: {reference: ChapterRef}) {
               studiedVerse={isStudyingRange ? study.verse : null}
               onSelectionChange={(next, {keepWords = false} = {}) => {
                 setSelection(next);
+
+                // A link's verse is outlined until the reader picks verses themselves, so deselecting leaves none.
+                if (hash) {
+                  void navigate({pathname, search}, {replace: true});
+                }
 
                 if (!keepWords) {
                   setStudy(next && {span: next, verse: next.start});

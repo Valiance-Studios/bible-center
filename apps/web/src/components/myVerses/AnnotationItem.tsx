@@ -3,14 +3,23 @@ import type {TranslationProvider} from '@/bible/translations';
 
 import {useState} from 'react';
 import {Link} from 'react-router';
-import {formatReference, spanOf} from '@bible-center/core';
+import {formatReference, highlightColorOf, spanOf} from '@bible-center/core';
 import {Button, Loader} from '@mantine/core';
 import {chapterPath} from '@/bible/paths';
 import {usePassage} from '@/bible/usePassage';
+import {HIGHLIGHT_COLOR_NAMES} from '@/components/highlightColors';
+import {HighlightMark} from '@/components/HighlightMark';
 import {RemoveDialog} from './RemoveDialog';
 import classes from './AnnotationItem.module.scss';
 
 const TYPE_LABELS: Record<AnnotationType, string> = {highlight: 'Highlight', bookmark: 'Bookmark', note: 'Note'};
+
+/** What kind of annotation it is, naming a highlight's color, such as "Green highlight". */
+function kindOf(annotation: Annotation): string {
+  return annotation.type === 'highlight'
+    ? `${HIGHLIGHT_COLOR_NAMES[highlightColorOf(annotation)]} highlight`
+    : TYPE_LABELS[annotation.type];
+}
 
 interface AnnotationItemProps {
   annotation: Annotation;
@@ -36,7 +45,7 @@ export function AnnotationItem({annotation, reference, translation, isRemoving, 
         <Link className={classes.reference} to={`${chapterPath(chapter)}#v${span.start}`}>
           {title}
         </Link>
-        <span className={classes.kind}>{TYPE_LABELS[annotation.type]}</span>
+        <span className={classes.kind}>{kindOf(annotation)}</span>
       </div>
 
       {isPending && <Loader size="sm" mt={8} aria-label={`Loading ${title}`} />}
@@ -54,7 +63,11 @@ export function AnnotationItem({annotation, reference, translation, isRemoving, 
         !isError &&
         (text ? (
           <p className={classes.text}>
-            {annotation.type === 'highlight' ? <mark className={classes.highlight}>{text}</mark> : text}
+            {annotation.type === 'highlight' ? (
+              <HighlightMark color={highlightColorOf(annotation)}>{text}</HighlightMark>
+            ) : (
+              text
+            )}
           </p>
         ) : (
           <p className={classes.missing}>{`The ${translation.name} has no verses at this reference.`}</p>
