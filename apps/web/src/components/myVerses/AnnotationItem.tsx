@@ -3,7 +3,7 @@ import type {TranslationProvider} from '@/bible/translations';
 
 import {useState} from 'react';
 import {Link} from 'react-router';
-import {formatReference, highlightColorOf, spanOf} from '@bible-center/core';
+import {formatReference, spanOf} from '@bible-center/core';
 import {Button, Loader} from '@mantine/core';
 import {chapterPath} from '@/bible/paths';
 import {usePassage} from '@/bible/usePassage';
@@ -20,7 +20,7 @@ const TYPE_LABELS: Record<AnnotationType, string> = {highlight: 'Highlight', boo
  */
 function kindOf(annotation: Annotation, collectionName: string | undefined): string {
   if (annotation.type === 'highlight') {
-    return `${HIGHLIGHT_COLOR_NAMES[highlightColorOf(annotation)]} highlight`;
+    return `${HIGHLIGHT_COLOR_NAMES[annotation.color]} highlight`;
   }
 
   return collectionName ? `${TYPE_LABELS[annotation.type]} in ${collectionName}` : TYPE_LABELS[annotation.type];
@@ -99,17 +99,13 @@ export function AnnotationItem({
         !isError &&
         (text ? (
           <p className={classes.text}>
-            {annotation.type === 'highlight' ? (
-              <HighlightMark color={highlightColorOf(annotation)}>{text}</HighlightMark>
-            ) : (
-              text
-            )}
+            {annotation.type === 'highlight' ? <HighlightMark color={annotation.color}>{text}</HighlightMark> : text}
           </p>
         ) : (
           <p className={classes.missing}>{`The ${translation.name} has no verses at this reference.`}</p>
         ))}
 
-      {annotation.text && <p className={classes.note}>{annotation.text}</p>}
+      {annotation.type === 'note' && <p className={classes.note}>{annotation.text}</p>}
 
       {onRemove && (
         <button

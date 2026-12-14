@@ -229,6 +229,9 @@ export interface SeedAnnotation {
   /** `bbcccvvv`, as in `packages/core/src/verseId.ts`. */
   startVerse: string;
   endVerse: string;
+  /** Highlights only: one of `HIGHLIGHT_COLORS`. */
+  color?: string;
+  /** Notes only. */
   text?: string;
   createdAt: Date;
 }
@@ -238,12 +241,13 @@ export async function addAnnotations(uid: string, annotations: SeedAnnotation[])
   const url = documentsUrl(`users/${uid}/annotations`);
 
   await Promise.all(
-    annotations.map(({type, startVerse, endVerse, text, createdAt}) => {
+    annotations.map(({type, startVerse, endVerse, color, text, createdAt}) => {
       const fields = {
         type: {stringValue: type},
         chapterId: {stringValue: startVerse.slice(0, 5)},
         startVerse: {stringValue: startVerse},
         endVerse: {stringValue: endVerse},
+        ...(color === undefined ? {} : {color: {stringValue: color}}),
         ...(text === undefined ? {} : {text: {stringValue: text}}),
         createdAt: {timestampValue: createdAt.toISOString()},
         updatedAt: {timestampValue: createdAt.toISOString()},

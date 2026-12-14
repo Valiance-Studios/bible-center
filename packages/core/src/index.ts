@@ -3,9 +3,12 @@ export type {
   Annotation,
   AnnotationOrder,
   AnnotationType,
+  Bookmark,
+  Highlight,
   HighlightColor,
   HighlightPiece,
   HighlightPlan,
+  Note,
   VerseSpan,
 } from './annotations';
 export type {
@@ -39,9 +42,7 @@ export type {
 export {TEMPORARY_EMAIL_ERROR} from './accounts';
 export {
   chapterIdOf,
-  DEFAULT_HIGHLIGHT_COLOR,
   HIGHLIGHT_COLORS,
-  highlightColorOf,
   isHighlightColor,
   NOTE_MAX_LENGTH,
   paintHighlights,
@@ -54,12 +55,10 @@ export {
 } from './annotations';
 export {
   COLLECTION_NAME_MAX_LENGTH,
-  collectionIdOf,
   collectionsHolding,
   DEFAULT_COLLECTION_ID,
   DEFAULT_COLLECTION_NAME,
   isCollectionName,
-  needsDefaultCollection,
   normalizeCollectionName,
   planBookmarkSave,
 } from './collections';

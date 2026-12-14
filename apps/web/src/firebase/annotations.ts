@@ -27,7 +27,12 @@ import {db} from './index';
 import {fetchFromServer} from './serverQuery';
 import {addToCount, readUserRecord, takeFromCount} from './userRecord';
 
-export type NewAnnotation = Omit<Annotation, 'id'>;
+/** An annotation before it is saved, keeping each kind's own fields. */
+export type NewAnnotation = Annotation extends infer Kind
+  ? Kind extends Annotation
+    ? Omit<Kind, 'id'>
+    : never
+  : never;
 
 /** Where the next page of annotations starts. Only this module looks inside it. */
 export type AnnotationCursor = QueryDocumentSnapshot;
@@ -64,18 +69,17 @@ export function annotationsOf(uid: string) {
 }
 
 function toAnnotation(document: QueryDocumentSnapshot): Annotation {
-  const {type, chapterId, startVerse, endVerse, text, color, collectionId} = document.data() as NewAnnotation;
+  const data = document.data() as NewAnnotation;
+  const base = {id: document.id, chapterId: data.chapterId, startVerse: data.startVerse, endVerse: data.endVerse};
 
-  return {
-    id: document.id,
-    type,
-    chapterId,
-    startVerse,
-    endVerse,
-    ...(text === undefined ? {} : {text}),
-    ...(color === undefined ? {} : {color}),
-    ...(collectionId === undefined ? {} : {collectionId}),
-  };
+  switch (data.type) {
+    case 'highlight':
+      return {...base, type: data.type, color: data.color};
+    case 'bookmark':
+      return {...base, type: data.type, collectionId: data.collectionId};
+    case 'note':
+      return {...base, type: data.type, text: data.text};
+  }
 }
 
 export async function listChapterAnnotations(uid: string, chapterId: string): Promise<Annotation[]> {

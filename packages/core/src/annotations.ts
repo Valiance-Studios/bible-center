@@ -14,9 +14,6 @@ export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'orange', 'purple'] 
 
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 
-/** Highlights saved before there was a choice of color are yellow. */
-export const DEFAULT_HIGHLIGHT_COLOR: HighlightColor = 'yellow';
-
 /** A verse or range of verses within one chapter, by verse number. */
 export interface VerseSpan {
   start: number;
@@ -27,31 +24,37 @@ export interface VerseSpan {
  * Something a user marked on a verse or range. It stores verse ids rather than text,
  * so it appears in every translation and copies no scripture.
  */
-export interface Annotation {
+interface AnnotationBase {
   id: string;
-  type: AnnotationType;
   /** The `bbccc` start of its verse ids, for finding a chapter's annotations. */
   chapterId: string;
   startVerse: VerseId;
   endVerse: VerseId;
-  /** Only on notes. */
-  text?: string;
-  /** Only on highlights. Read it through `highlightColorOf`, since highlights saved before colors have none. */
-  color?: HighlightColor;
-  /** Only on bookmarks. Read it through `collectionIdOf`, since bookmarks saved before collections have none. */
-  collectionId?: string;
 }
+
+export interface Highlight extends AnnotationBase {
+  type: 'highlight';
+  color: HighlightColor;
+}
+
+export interface Bookmark extends AnnotationBase {
+  type: 'bookmark';
+  /** One bookmark per collection, so a verse in two collections has two. */
+  collectionId: string;
+}
+
+export interface Note extends AnnotationBase {
+  type: 'note';
+  text: string;
+}
+
+export type Annotation = Highlight | Bookmark | Note;
 
 /** How My verses orders a user's annotations: newest first, or as they appear in the Bible. */
 export type AnnotationOrder = 'recent' | 'bible';
 
 export function isHighlightColor(value: unknown): value is HighlightColor {
   return HIGHLIGHT_COLORS.includes(value as HighlightColor);
-}
-
-/** A highlight's color, or the default for one saved before there was a choice. */
-export function highlightColorOf({color}: Pick<Annotation, 'color'>): HighlightColor {
-  return color ?? DEFAULT_HIGHLIGHT_COLOR;
 }
 
 export function verseIdIn({book, chapter}: ChapterRef, verse: number): VerseId {
@@ -94,12 +97,12 @@ export function selectVerse(current: VerseSpan | null, verse: number): VerseSpan
  * The color every verse of a selection is highlighted in, or null when any verse has no highlight or the colors
  * differ. The reader marks this color's swatch as chosen.
  */
-export function selectionHighlightColor(highlights: readonly Annotation[], span: VerseSpan): HighlightColor | null {
+export function selectionHighlightColor(highlights: readonly Highlight[], span: VerseSpan): HighlightColor | null {
   let shared: HighlightColor | null = null;
 
   for (let verse = span.start; verse <= span.end; verse += 1) {
     const covering = highlights.find((highlight) => spanContains(spanOf(highlight), verse));
-    const color = covering ? highlightColorOf(covering) : null;
+    const color = covering?.color ?? null;
 
     if (!color || (shared && color !== shared)) {
       return null;
@@ -148,7 +151,7 @@ function mergePieces(pieces: HighlightPiece[]): HighlightPiece[] {
  * where it can, and adds one only when a highlight is split.
  */
 export function paintHighlights(
-  highlights: readonly Annotation[],
+  highlights: readonly Highlight[],
   span: VerseSpan,
   color: HighlightColor | null,
 ): HighlightPlan {
@@ -161,7 +164,7 @@ export function paintHighlights(
 
   for (const highlight of touching) {
     const {start, end} = spanOf(highlight);
-    const kept = highlightColorOf(highlight);
+    const kept = highlight.color;
 
     if (start < span.start) {
       pieces.push({start, end: span.start - 1, color: kept});

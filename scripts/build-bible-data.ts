@@ -4,7 +4,7 @@
  * Usage: npm run bible-data (run again to change a source, and commit the result)
  *
  * Only public-domain text may be added here, since the output is committed to a public repository.
- * See "Translations" and "ESV Rules" in ARCHITECTURE.md.
+ * See "Translations" and "Copyrighted Text" in ARCHITECTURE.md.
  */
 import type {ChapterText, SearchableVerse, Verse} from '../packages/core/src/bibleBooks.ts';
 

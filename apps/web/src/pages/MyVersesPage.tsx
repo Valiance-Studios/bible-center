@@ -2,7 +2,7 @@ import type {AnnotationOrder, AnnotationType} from '@bible-center/core';
 
 import {useState} from 'react';
 import {Link, useSearchParams} from 'react-router';
-import {collectionIdOf, referenceOf} from '@bible-center/core';
+import {referenceOf} from '@bible-center/core';
 import {Alert, Button, Loader, NativeSelect} from '@mantine/core';
 import {useMediaQuery} from '@mantine/hooks';
 import {findTranslation} from '@/bible/translations';
@@ -216,7 +216,7 @@ function SavedVerses({uid}: {uid: string}) {
           translation={translation}
           collectionName={
             annotation.type === 'bookmark'
-              ? collectionNameOf(collections.collections, collectionIdOf(annotation))
+              ? collectionNameOf(collections.collections, annotation.collectionId)
               : undefined
           }
           showsCollection={filter === 'all'}

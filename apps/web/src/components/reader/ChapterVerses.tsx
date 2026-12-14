@@ -3,12 +3,13 @@ import type {
   AnnotationType,
   ChapterRef,
   HighlightColor,
+  Note,
   Verse,
   VerseReference,
   VerseSpan,
 } from '@bible-center/core';
 
-import type {HighlightWrites, NewAnnotation} from '@/firebase/annotations';
+import type {HighlightWrites} from '@/firebase/annotations';
 import type {CollectionSummary, NewBookmark} from '@/firebase/collections';
 import type {BookmarkChoice} from './BookmarkChoices';
 
@@ -18,8 +19,6 @@ import {
   DEFAULT_COLLECTION_ID,
   DEFAULT_COLLECTION_NAME,
   formatReference,
-  highlightColorOf,
-  needsDefaultCollection,
   paintHighlights,
   planBookmarkSave,
   selectionHighlightColor,
@@ -66,14 +65,14 @@ interface ChapterVersesProps {
 
 interface NoteEditor {
   span: VerseSpan;
-  note: Annotation | null;
+  note: Note | null;
 }
 
-function ofType(annotations: Annotation[], type: AnnotationType): Annotation[] {
-  return annotations.filter((annotation) => annotation.type === type);
+function ofType<T extends AnnotationType>(annotations: Annotation[], type: T): Array<Extract<Annotation, {type: T}>> {
+  return annotations.filter((annotation): annotation is Extract<Annotation, {type: T}> => annotation.type === type);
 }
 
-function overlapping(annotations: Annotation[], span: VerseSpan): Annotation[] {
+function overlapping<T extends Annotation>(annotations: T[], span: VerseSpan): T[] {
   return annotations.filter((annotation) => spansOverlap(spanOf(annotation), span));
 }
 
@@ -125,10 +124,11 @@ export function ChapterVerses({
   const highlights = ofType(annotations, 'highlight');
   const bookmarks = ofType(annotations, 'bookmark');
   const notes = ofType(annotations, 'note');
-  // The default collection is offered before it exists, so a first bookmark can create it.
-  const offeredCollections: CollectionSummary[] = needsDefaultCollection(collections.collections, bookmarks)
-    ? [{id: DEFAULT_COLLECTION_ID, name: DEFAULT_COLLECTION_NAME, bookmarkCount: 0}, ...collections.collections]
-    : collections.collections;
+  // With no collections, the default one is offered before it exists, so a first bookmark can create it.
+  const offeredCollections: CollectionSummary[] =
+    collections.collections.length === 0
+      ? [{id: DEFAULT_COLLECTION_ID, name: DEFAULT_COLLECTION_NAME, bookmarkCount: 0}, ...collections.collections]
+      : collections.collections;
   const isBookmarkDisabled = areActionsDisabled || collections.isLoading || collections.hasLoadError;
 
   const referenceTo = ({start, end}: VerseSpan): VerseReference => ({
@@ -165,10 +165,6 @@ export function ChapterVerses({
       startVerse: verseIdIn(reference, start),
       endVerse: verseIdIn(reference, end),
     };
-  }
-
-  function toNewAnnotation(type: AnnotationType, span: VerseSpan): NewAnnotation {
-    return {type, ...versesOf(span)};
   }
 
   /** Makes a change to the selection's annotations, then closes the tools. */
@@ -232,7 +228,7 @@ export function ChapterVerses({
         endVerse: verseIdIn(reference, piece.end),
         color: piece.color,
       })),
-      creates: plan.creates.map((piece) => ({...toNewAnnotation('highlight', piece), color: piece.color})),
+      creates: plan.creates.map((piece) => ({type: 'highlight', ...versesOf(piece), color: piece.color})),
       removes: plan.removes,
     };
 
@@ -305,7 +301,7 @@ export function ChapterVerses({
     if (noteEditor.note) {
       await updateNote(noteEditor.note.id, text);
     } else {
-      await add({...toNewAnnotation('note', noteEditor.span), text});
+      await add({type: 'note', ...versesOf(noteEditor.span), text});
     }
 
     setNoteEditor(null);
@@ -352,7 +348,7 @@ export function ChapterVerses({
               verse={verse}
               text={text}
               isMarked={isSelected || targetVerse === verse}
-              highlightColor={highlight ? highlightColorOf(highlight) : null}
+              highlightColor={highlight?.color ?? null}
               marker={isBookmarkStart ? <span className={classes.bookmarkMarker}>{RibbonIcon}</span> : null}
               onSelect={() => tapVerse(verse)}
               isSelected={isSelected}

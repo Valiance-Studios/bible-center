@@ -1,8 +1,7 @@
-import type {Annotation, HighlightColor} from '../src/annotations';
+import type {Highlight, HighlightColor} from '../src/annotations';
 
 import {
   chapterIdOf,
-  highlightColorOf,
   isHighlightColor,
   paintHighlights,
   selectionHighlightColor,
@@ -62,23 +61,18 @@ describe('selectVerse', () => {
   });
 });
 
-function highlight(id: string, start: number, end: number, color?: HighlightColor): Annotation {
+function highlight(id: string, start: number, end: number, color: HighlightColor = 'yellow'): Highlight {
   return {
     id,
     type: 'highlight',
     chapterId: '19023',
     startVerse: `19023${String(start).padStart(3, '0')}`,
     endVerse: `19023${String(end).padStart(3, '0')}`,
-    ...(color ? {color} : {}),
+    color,
   };
 }
 
 describe('highlight colors', () => {
-  it('reads a highlight saved before colors as yellow', () => {
-    expect(highlightColorOf(highlight('a', 1, 1))).toBe('yellow');
-    expect(highlightColorOf(highlight('a', 1, 1, 'blue'))).toBe('blue');
-  });
-
   it('knows the five colors', () => {
     expect(isHighlightColor('purple')).toBe(true);
     expect(isHighlightColor('red')).toBe(false);
@@ -167,14 +161,6 @@ describe('painting highlights', () => {
     expect(paintHighlights([highlight('a', 1, 1, 'green')], {start: 2, end: 2}, 'blue')).toEqual({
       updates: [],
       creates: [{start: 2, end: 2, color: 'blue'}],
-      removes: [],
-    });
-  });
-
-  it('gives an old highlight its color when it changes', () => {
-    expect(paintHighlights([highlight('a', 1, 3)], {start: 3, end: 3}, null)).toEqual({
-      updates: [{id: 'a', piece: {start: 1, end: 2, color: 'yellow'}}],
-      creates: [],
       removes: [],
     });
   });

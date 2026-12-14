@@ -12,16 +12,16 @@ Bible Center is a free, public Bible resource built with React, TypeScript, Mant
 
 These were settled with the owner. Their reasoning is in `ARCHITECTURE.md`.
 
-- Translations are BSB (default) and KJV as static files, and ESV through Crossway's API once approved. No NIV or NKJV.
+- Translations are BSB (default) and KJV as static files. No NIV or NKJV.
 - Code license is PolyForm Noncommercial 1.0.0.
 - Topic ranking is `seedScore + upvotes`, with a 0-20 OpenBible seed. Voting is upvote-only, with reports.
-- AI search uses Claude Opus 5.5 with a $10 monthly cap, and only fills gaps. It and the ESV come after V1.
+- AI search uses Claude Opus 5.5 with a $10 monthly cap, and only fills gaps. It comes after V1.
 - Memorization is flash cards and fading words, with a memory list for signed-in users; a memorized verse comes back for review a week after it was last practiced.
-- Annotations are highlights, bookmarks and plain-text notes on a verse or a range within a chapter. Every bookmark is in a named collection; a user's first goes into "Bookmarks" (id `default`), which can be renamed and deleted like any other. A verse can be in several collections, as one bookmark document per collection. The bookmark popover lists every collection with none checked and remembers no last choice. Deleting a collection deletes its bookmarks, after a confirmation, through the `deleteCollection` function, with no way to move them elsewhere. Highlights come in five colors (yellow, green, blue, orange and purple), chosen from swatches in the reader's tools, and those saved before colors are yellow.
+- Annotations are highlights, bookmarks and plain-text notes on a verse or a range within a chapter. Every bookmark is in a named collection; a user's first goes into "Bookmarks" (id `default`), which can be renamed and deleted like any other. A verse can be in several collections, as one bookmark document per collection. The bookmark popover lists every collection with none checked and remembers no last choice. Deleting a collection deletes its bookmarks, after a confirmation, through the `deleteCollection` function, with no way to move them elsewhere. Highlights come in five colors (yellow, green, blue, orange and purple), chosen from swatches in the reader's tools.
 - Search covers the selected translation only.
 - A signed-in My verses page will list all of a user's annotations, as its approved mockups show.
 - Anyone with a verified email can sign up. Roles (reviewer, admin) are entries in `roles/{email}`, members have none, and admins manage them on the People page.
-- Staging is the Firebase project `vs-bible-center-dev`, deployable by hand from any branch. Production is `vs-bible-center-prod`, at `vs-bible-center.web.app`. Merging a pull request to `main` releases it to both through GitHub Actions, signing in with Workload Identity Federation (no service account keys). Boards come next, ahead of AI suggestions and the ESV.
+- Staging is the Firebase project `vs-bible-center-dev`, deployable by hand from any branch. Production is `vs-bible-center-prod`, at `vs-bible-center.web.app`. Merging a pull request to `main` releases it to both through GitHub Actions, signing in with Workload Identity Federation (no service account keys). Boards come next, ahead of AI suggestions.
 
 ### Coding Principles
 
@@ -46,7 +46,7 @@ Build UI components with Mantine. If a native element or a custom component woul
 
 ## Scripture Copyright
 
-The ESV and other copyrighted translations must never enter this public repository, including test fixtures, seeds, logs and mockups. Use public-domain text or invented text instead. See "ESV Rules" in `ARCHITECTURE.md`.
+Copyrighted translations must never enter this public repository, including test fixtures, seeds, logs and mockups. Use public-domain text or invented text instead. See "Copyrighted Text" in `ARCHITECTURE.md`.
 
 ## Testing Preferences
 
