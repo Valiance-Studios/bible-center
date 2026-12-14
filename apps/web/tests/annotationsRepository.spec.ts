@@ -37,7 +37,7 @@ describe('listChapterAnnotations', () => {
     await expect(listChapterAnnotations('uid', '43003')).rejects.toThrow('Could not reach Firestore');
   });
 
-  it('returns what the server has, keeping text only on notes', async () => {
+  it('returns what the server has, keeping only the fields of each kind', async () => {
     vi.mocked(getDocs).mockResolvedValue(
       snapshot(false, [
         {
@@ -47,6 +47,7 @@ describe('listChapterAnnotations', () => {
             chapterId: '43003',
             startVerse: '43003016',
             endVerse: '43003018',
+            color: 'green',
             createdAt: 'ignored',
           },
         },
@@ -58,7 +59,7 @@ describe('listChapterAnnotations', () => {
     );
 
     await expect(listChapterAnnotations('uid', '43003')).resolves.toEqual([
-      {id: 'one', type: 'highlight', chapterId: '43003', startVerse: '43003016', endVerse: '43003018'},
+      {id: 'one', type: 'highlight', chapterId: '43003', startVerse: '43003016', endVerse: '43003018', color: 'green'},
       {id: 'two', type: 'note', chapterId: '43003', startVerse: '43003001', endVerse: '43003001', text: 'A thought.'},
     ]);
   });
@@ -67,7 +68,7 @@ describe('listChapterAnnotations', () => {
 describe('listAnnotationPage', () => {
   const highlight = (id: string) => ({
     id,
-    data: {type: 'highlight', chapterId: '19023', startVerse: '19023001', endVerse: '19023001'},
+    data: {type: 'highlight', chapterId: '19023', startVerse: '19023001', endVerse: '19023001', color: 'yellow'},
   });
 
   beforeEach(() => {

@@ -145,6 +145,7 @@ test('it shows 20 at a time, in the chosen order and filter', async ({page}) => 
       type: 'highlight' as const,
       startVerse: verseId,
       endVerse: verseId,
+      color: 'yellow',
       createdAt: new Date(start + index * 60_000),
     };
   });

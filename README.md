@@ -16,7 +16,7 @@ Anyone can read, search, study and practice without an account. Signing in, free
 - **Memorize** verses with flash cards and fading words, and keep a memory list when signed in.
 - **Explore topics** by asking "What does the Bible say about ___?", with results ranked by community upvotes.
 
-Planned after the first release: boards to gather related photos, notes and videos, AI suggestions for topics with few verses, and the English Standard Version.
+Planned after the first release: boards to gather related photos, notes and videos, and AI suggestions for topics with few verses.
 
 ## Contributing
 

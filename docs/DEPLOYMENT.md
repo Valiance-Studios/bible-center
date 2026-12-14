@@ -78,7 +78,7 @@ for role in roles/firebasehosting.admin roles/firebaserules.admin roles/datastor
     roles/cloudfunctions.developer roles/serviceusage.serviceUsageConsumer roles/firebase.viewer; do
   gcloud projects add-iam-policy-binding $PROJECT --member "serviceAccount:$DEPLOY" --role $role --condition None
 done
-for fn in block-account delete-account check-signup-email; do
+for fn in block-account delete-account delete-collection check-signup-email; do
   gcloud iam service-accounts add-iam-policy-binding sa-bc-$fn-$ENV@$PROJECT.iam.gserviceaccount.com --project $PROJECT \
     --member "serviceAccount:$DEPLOY" --role roles/iam.serviceAccountUser
 done
@@ -144,10 +144,10 @@ Anyone can sign up, so set these up in each project's consoles before its first 
 1. **Email enumeration protection.** Firebase console > Authentication > Settings > User actions: turn on **Email enumeration protection**. Firebase then answers every failed email sign-in the same way, so nobody can test which addresses have accounts. The app already shows one message for a wrong email or password, and its password reset says "If an account uses …", so nothing in it changes.
 2. **A billing budget.** Google Cloud console > Billing > Budgets & alerts > Create budget, scoped to this project, with email alerts at 50%, 90% and 100%. A budget only warns; it does not stop spending. Start low, such as $25 a month, and raise it once real use is known.
 3. **Alerts for unusual activity.** Google Cloud console > Monitoring > Alerting > Create policy, each emailing you:
-   - **New accounts:** the metric *Consumed API > Request count* (`serviceruntime.googleapis.com/api/request_count`) for the service `identitytoolkit.googleapis.com`, summed over an hour, above a threshold such as 200. Filter it to the sign-up methods if the method list offers them.
-   - **Firestore writes:** the metric *Firestore Instance > Document Write Count* (`firestore.googleapis.com/document/write_count`), summed over an hour, above a threshold such as 50,000.
+   - **New accounts:** the metric *Consumed API > Request count* (`serviceruntime.googleapis.com/api/request_count`) for the service `identitytoolkit.googleapis.com`, summed over an hour. Filter it to the sign-up methods if the method list offers them.
+   - **Firestore writes:** the metric *Firestore Instance > Document Write Count* (`firestore.googleapis.com/document/write_count`), summed over an hour.
    
-   The thresholds are starting points; tighten them once normal traffic is known. In a new project, the metric picker hides Firestore's metrics until the database has been used; turn off its **Active** filter to find them.
+   Set each threshold well above normal traffic, and tighten it once that is known. Keep the numbers out of this public repository. In a new project, the metric picker hides Firestore's metrics until the database has been used; turn off its **Active** filter to find them.
 
 ## Identity Platform
 
@@ -197,21 +197,9 @@ Use `vs-bible-center-dev` for a staging account. It turns two-step sign-in off a
 
 ## Data Migrations
 
-Some releases change how existing data is stored, and come with a script that updates it. Run it with your Google Cloud login (`gcloud auth application-default login`), on staging first, after the release that needs it. Each one only changes what is still in the old form, so it is safe to run again, and a dry run says how much it would change.
+Some releases change how existing data is stored, and come with a script that updates it, through the Admin SDK. Run it with your Google Cloud login (`gcloud auth application-default login`), on staging and then production, after the release that needs it. It should change only what is still in the old form, so it is safe to run again; write only to documents unchanged since it read them (a `lastUpdateTime` precondition); dry-run unless given `--write`; and have tests in `tests/migrations`. The last ones show the pattern in git history, `migrate-highlight-colors.ts` from #46 and `migrate-bookmark-collections.ts` from #48, both run as `node scripts/migrate-<name>.ts --project vs-bible-center-dev [--write]`.
 
-| Script | After the release that | Does |
-| --- | --- | --- |
-| `scripts/migrate-highlight-colors.ts` | Added highlight colors | Makes each highlight saved before colors yellow; see [Highlights From Before Colors](../ARCHITECTURE.md#highlights-from-before-colors) |
-| `scripts/migrate-bookmark-collections.ts` | Added bookmark collections | Puts each bookmark saved before collections into its owner's "Bookmarks", making that collection where needed; see [Bookmark Collections](../ARCHITECTURE.md#bookmark-collections). Until it runs, My verses does not list those bookmarks under Bookmarks, though the reader shows them |
-
-```sh
-node scripts/migrate-highlight-colors.ts --project vs-bible-center-dev           # dry run: counts what it would change
-node scripts/migrate-highlight-colors.ts --project vs-bible-center-dev --write   # changes it
-```
-
-Each script takes the same flags, such as `node scripts/migrate-bookmark-collections.ts --project vs-bible-center-dev --write`.
-
-Then the same with `vs-bible-center-prod`.
+Once a migration has run in both projects, remove the script and the app's fallbacks for the old form.
 
 ## App Check Setup
 
@@ -323,5 +311,4 @@ Cloud Functions read secrets from Secret Manager. They never go in env files.
 
 | Purpose | Secret | Status |
 | --- | --- | --- |
-| Crossway ESV API key | To be named when issued | Waiting on Crossway |
 | Anthropic API key | To be named at the AI step | Not created |

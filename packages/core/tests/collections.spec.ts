@@ -1,25 +1,18 @@
-import type {Annotation} from '../src/annotations';
+import type {Bookmark} from '../src/annotations';
 
-import {
-  collectionIdOf,
-  collectionsHolding,
-  isCollectionName,
-  needsDefaultCollection,
-  normalizeCollectionName,
-  planBookmarkSave,
-} from '../src/collections';
+import {collectionsHolding, isCollectionName, normalizeCollectionName, planBookmarkSave} from '../src/collections';
 
 import {describe, expect, it} from 'vite-plus/test';
 
-/** A bookmark on Psalm 23, verses `start` to `end`, in a collection, or in none as before collections. */
-function bookmark(id: string, start: number, end: number, collectionId?: string): Annotation {
+/** A bookmark on Psalm 23, verses `start` to `end`, in a collection. */
+function bookmark(id: string, start: number, end: number, collectionId = 'default'): Bookmark {
   return {
     id,
     type: 'bookmark',
     chapterId: '19023',
     startVerse: `19023${String(start).padStart(3, '0')}`,
     endVerse: `19023${String(end).padStart(3, '0')}`,
-    ...(collectionId ? {collectionId} : {}),
+    collectionId,
   };
 }
 
@@ -32,13 +25,6 @@ describe('collection names', () => {
     expect(isCollectionName('')).toBe(false);
     expect(isCollectionName('x'.repeat(50))).toBe(true);
     expect(isCollectionName('x'.repeat(51))).toBe(false);
-  });
-});
-
-describe('collectionIdOf', () => {
-  it('reads a bookmark from before collections as in the default one', () => {
-    expect(collectionIdOf(bookmark('a', 1, 1))).toBe('default');
-    expect(collectionIdOf(bookmark('b', 1, 1, 'comfort'))).toBe('comfort');
   });
 });
 
@@ -76,22 +62,5 @@ describe('planBookmarkSave', () => {
 
   it('only adds for a selection with no bookmarks', () => {
     expect(planBookmarkSave(bookmarks, {start: 6, end: 6}, ['comfort'])).toEqual({addTo: ['comfort'], removes: []});
-  });
-});
-
-describe('needsDefaultCollection', () => {
-  const comfort = {id: 'comfort', name: 'Comfort'};
-
-  it('offers it to someone with no collections, so their first bookmark makes it', () => {
-    expect(needsDefaultCollection([], [])).toBe(true);
-  });
-
-  it('offers it while bookmarks from before collections count as in it', () => {
-    expect(needsDefaultCollection([comfort], [bookmark('a', 1, 1)])).toBe(true);
-    expect(needsDefaultCollection([comfort], [bookmark('a', 1, 1, 'comfort')])).toBe(false);
-  });
-
-  it('does not offer it twice', () => {
-    expect(needsDefaultCollection([{id: 'default', name: 'Bookmarks'}], [bookmark('a', 1, 1)])).toBe(false);
   });
 });

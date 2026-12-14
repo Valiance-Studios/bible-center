@@ -12,31 +12,26 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Security: Firestore rules and indexes, App Check, two-step sign-in for staff, refusing temporary emails, write limits | Built and released; see [Security](#security) |
 | Environments: staging (`vs-bible-center-dev`) and production (`vs-bible-center-prod`, at `vs-bible-center.web.app`), CI in `.github/workflows/ci.yml` | Live. Production was first released November 16, 2026. Merging to `main` releases to both, automatically since #39; see [Releasing](#releasing) |
 | Design mockups for V1 | Approved |
-| Highlight colors | Released (#46). Run the migration on both projects if not done yet; see [Highlights From Before Colors](#highlights-from-before-colors) |
-| Bookmark collections | Built on `feature/bookmark-collections` (#47). Needs console work in both projects before it merges, and its migration after; see [Bookmark Collections](#bookmark-collections) |
-| Boards | After bookmark collections: design and mockups first |
+| Highlight colors and bookmark collections | Released (#46, #48), with their data migrated in both projects |
+| Boards | Next: design and mockups first |
 | AI topic suggestions | After boards |
-| ESV | After AI suggestions, once Crossway approves the API key |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
 
 ### Current State
 
-Last updated November 16, 2026.
+Last updated December 14, 2026.
 
 - **Repository:** [Valiance-Studios/bible-center](https://github.com/Valiance-Studios/bible-center) is public. Everything in V1 is merged. Check what has merged before starting new work.
 - **Hosted projects:** staging is `vs-bible-center-dev`, at [vs-bible-center-dev.web.app](https://vs-bible-center-dev.web.app). Production is `vs-bible-center-prod`, at [vs-bible-center.web.app](https://vs-bible-center.web.app), released automatically when a pull request merges to `main`. Branches are tried on staging by hand first; see [DEPLOYMENT.md](docs/DEPLOYMENT.md), which also covers the API key's restrictions and moving the debug token aside before deploying Hosting by hand.
-- **Set up in production:** Firebase, the `vs-bible-center` Hosting site, Firestore `(default)` in `nam5`, Google and email/password sign-in, Identity Platform with the password policy, reCAPTCHA in audit mode, two-step sign-in and email enumeration protection, authorized domains (without `localhost`), the billing budget and both alerts, the Cloud Functions APIs, the `sa-bc-*-prod` service accounts and the build role, the App Check reCAPTCHA key (in `apps/web/.env.production`), the API key's restrictions and the web app. The owner is its first admin, with two-step sign-in, and App Check is enforced for Firestore and Authentication.
+- **Set up in production:** Firebase, the `vs-bible-center` Hosting site, Firestore `(default)` in `nam5`, Google and email/password sign-in, Identity Platform with the password policy, reCAPTCHA for email and password, two-step sign-in and email enumeration protection, authorized domains (without `localhost`), the billing budget and both alerts, the Cloud Functions APIs, the `sa-bc-*-prod` service accounts and the build role, the App Check reCAPTCHA key (in `apps/web/.env.production`), the API key's restrictions and the web app. The owner is its first admin, with two-step sign-in, and App Check is enforced for Firestore and Authentication.
 - **Set up in staging:** billing, Firestore `(default)` in `nam5`, Hosting, the web app, the reCAPTCHA Enterprise key, App Check registration, Google and email/password sign-in, and the APIs for Cloud Functions, Cloud Run, Cloud Build, Artifact Registry, Eventarc and Secret Manager. The owner's account is the first admin, set in the console as [DEPLOYMENT.md](docs/DEPLOYMENT.md#roles) describes.
 
 ### Next Steps
 
 V1 is complete. Build what comes after it one branch at a time, from `main` or from the latest unmerged branch, in this order:
 
-1. **Highlight colors:** released. Run `scripts/migrate-highlight-colors.ts` on staging and then production if it has not run yet; see [Highlights From Before Colors](#highlights-from-before-colors).
-2. **Bookmark collections:** built. Before it merges, create the `sa-bc-delete-collection-*` service accounts and swap the deploy accounts' role for Cloud Functions Admin in both projects; after it releases, check `deleteCollection` is public and run `scripts/migrate-bookmark-collections.ts` on staging and then production. See [Bookmark Collections](#bookmark-collections).
-3. **Boards;** see [Scope](#scope). They have no design or mockups yet, so those come first.
-4. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
-5. **ESV:** once Crossway approves the key; see [ESV Rules](#esv-rules).
+1. **Boards;** see [Scope](#scope). They have no design or mockups yet, so those come first.
+2. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
 
 Later, if there is demand: plugins, and embeddings for search by meaning.
 
@@ -44,10 +39,7 @@ Later, if there is demand: plugins, and embeddings for search by meaning.
 
 Waiting on the owner:
 
-- Crossway's decision on the ESV API key. Once approved, the owner adds the key to Secret Manager and shares the secret's name.
 - Choose whether to keep the KJV source, the Pure Cambridge Edition from OpenBible, or swap to one with a clearer license statement. Review the UK Crown patent before a wider launch; see [Translations](#translations).
-- Switch reCAPTCHA for email and password from audit to enforce in each project, once a week of its scores looks right (production started November 16, 2026); see [Identity Platform](docs/DEPLOYMENT.md#identity-platform).
-- Before bookmark collections merge, since they add the first new callable function (`deleteCollection`), swap the deploy accounts' Cloud Functions Developer role for Cloud Functions Admin, and create the `sa-bc-delete-collection-dev` and `-prod` service accounts; see [How GitHub Signs In](docs/DEPLOYMENT.md#how-github-signs-in) and [Cloud Functions](docs/DEPLOYMENT.md#cloud-functions).
 - Try the password reset email on the hosted site. Registering by email, with its confirmation email, works there; password reset has only run against the emulators.
 
 To do when reached:
@@ -133,9 +125,9 @@ Bible Center is a free, public, one-stop Bible resource. The [README](README.md)
 - Memorize scripture with flash cards and fading words, and keep a memory list; see [Memorization](#memorization).
 - An About dialog with the data credits.
 
-**After V1: highlight colors and bookmark collections.** Highlights in five colors, and bookmarks grouped into named collections that My verses can switch between, rename and delete. They come before boards.
+**Since V1: highlight colors and bookmark collections.** Highlights in five colors, and bookmarks grouped into named collections that My verses can switch between, rename and delete.
 
-**After V1: AI topic suggestions and the ESV.** Both are designed below, and come after boards.
+**After V1: AI topic suggestions.** Designed below, and come after boards.
 
 **After V1: boards.** Signed-in users create titled, infinitely scrolling boards holding photos, text boxes, embedded videos, links to other boards, and titled photo carousels whose navigation wraps in both directions. Items can be tagged and searched. Selecting a result jumps to the item, and for a photo in a carousel, makes that photo active.
 
@@ -158,7 +150,6 @@ flowchart LR
     secrets["Secret Manager<br/>(planned)"]
   end
 
-  esv["Crossway ESV API"]
   claude["Claude API"]
 
   browser --> hosting
@@ -169,7 +160,6 @@ flowchart LR
   functions --> secrets
   functions --> firestore
   functions --> auth
-  functions --> esv
   functions --> claude
 ```
 
@@ -203,24 +193,16 @@ flowchart LR
 | --- | --- | --- | --- |
 | Berean Standard Bible (default) | [bereanbible.com/bsb.txt](https://bereanbible.com/bsb.txt), public domain (CC0) | Static files | Built |
 | King James Version | [openbible.com/textfiles/kjv.txt](https://openbible.com/textfiles/kjv.txt), the Pure Cambridge Edition. Public domain in the US; see below | Static files | Built |
-| English Standard Version | [Crossway API](https://api.esv.org/), non-commercial terms | Cloud Function | Waiting on Crossway |
 
 NIV and NKJV are out of scope: both need paid or publisher licensing.
 
 **KJV outside the US:** in the United Kingdom the KJV remains under a perpetual Crown patent, administered by Cambridge University Press, even though it is public domain elsewhere. The site is reachable from the UK, so review this before any wider launch. The source file brackets words its translators added; the build removes the brackets and keeps the words.
 
-The default is BSB until a visitor picks another translation, which is remembered in that browser (`apps/web/src/stores/translation.ts`). For signed-in users it is also saved to `users/{uid}`, so it follows them between devices (`apps/web/src/stores/useTranslationSync.ts`). ESV is not the default because its limits are shared by all users (60 requests a minute, 5,000 a day).
+The default is BSB until a visitor picks another translation, which is remembered in that browser (`apps/web/src/stores/translation.ts`). For signed-in users it is also saved to `users/{uid}`, so it follows them between devices (`apps/web/src/stores/useTranslationSync.ts`).
 
-### ESV Rules
+### Copyrighted Text
 
-These come from Crossway's [API terms](https://api.esv.org/) and constrain the whole app, so check them again before relying on them:
-
-- **ESV text never enters this public repository**, including fixtures, seeds and logs.
-- The API key stays in Secret Manager and is only used from Cloud Functions.
-- The site cannot charge for access, carry ads or sponsorships, or solicit donations.
-- At most 500 verses or half a book, whichever is less, per request, per page and in any cache. Full-text indexing is therefore not possible.
-- Each page using the text labels quotations "ESV", links to esv.org, and includes the copyright notice.
-- Crossway can revoke access at any time, so the app must keep working without ESV.
+This repository is public, so only public-domain text is committed: no copyrighted translation enters it, including fixtures, seeds, logs and mockups. Tests use public-domain or invented text. A copyrighted translation would need a license, and would be reached through a Cloud Function with its key in Secret Manager, never stored here.
 
 ### Reading Flow
 
@@ -232,11 +214,7 @@ flowchart TD
   reader["ReaderPage"] --> interface["TranslationProvider<br/>apps/web/src/bible/translations.ts"]
   reader -- "selected verse" --> words["WordStudy<br/>see Original Languages"]
   interface --> staticProvider["staticTranslation<br/>BSB, KJV"]
-  interface -.-> esvProvider["ESV provider (planned)"]
   staticProvider --> files
-  esvProvider -.-> proxy["esv Cloud Function (planned)<br/>App Check, rate limit, cache within terms"]
-  proxy -.-> crossway["Crossway API"]
-  proxy -. "throttled or revoked" .-> fallback["Reader offers BSB instead"]
 ```
 
 `scripts/build-bible-data.ts` downloads each source, checks that every chapter is present, and writes one JSON file per chapter. The output is committed, so a build needs no network and every change to the text is reviewable. It adds about 14 MB across 2,378 small files, marked as generated in `.gitattributes`. Run `npm run bible-data` only to change a source.
@@ -268,7 +246,6 @@ flowchart TD
 - **References** (`packages/core/src/references.ts`) accept book names and common abbreviations, ranges, whole chapters, and lists like `John 1:1; Acts 2:3-4; Revelation 22:13`. A search counts as references only if all of it is valid, so everything else falls through to phrase search.
 - **Phrases** (`apps/web/src/bible/phraseSearch.ts`) use MiniSearch in the browser over `apps/web/public/bible/<translation>/verses.json`, about 4.5 MB per translation, or 1.3 MB compressed. Exact wording ranks first. Words of four or more letters tolerate typos and match by prefix, shorter ones must match exactly, and a verse needs at least half of the search's words.
 - **Paraphrases** often work without AI. Against the real BSB, `I do not consider my life of any value nor as precious to myself` ranks Acts 20:24 first, and `the lord is my sheperd` finds Psalm 23:1 in the top two. Embeddings remain a possible later addition for wording that shares few words with any translation.
-- **ESV** cannot be indexed because of the cache limit, so phrase search only covers translations offering `verses.json`.
 
 Indexing takes about 300 ms on a laptop and happens once per translation, and most searches take under 40 ms. It runs on the main thread, so move it to a Web Worker if it proves noticeable on phones. Selecting a phrase result opens the verse in the reader, scrolled to and marked via `#v<verse>`.
 
@@ -353,7 +330,7 @@ flowchart LR
 Every bookmark is in a collection, and a verse can be in several: each bookmark document is one range in one collection, so a verse in three collections is three documents, each counted toward the 5,000. A user's first bookmark goes into "Bookmarks", with the fixed id `default` (`DEFAULT_COLLECTION_ID`), which can be renamed and deleted like any other; if every collection is deleted, the next bookmark makes it again. A user keeps up to 100 collections, with names of up to 50 characters, counted as `collectionCount` on `users/{uid}`; see [Write Limits](#write-limits).
 
 - **The popover** (`BookmarkChoices`, in a Mantine `Popover`, or a bottom `Drawer` on phones) lists every collection with its bookmark count, which `listCollections` gets with a count query per collection. The collections whose bookmarks overlap the selection start checked (`collectionsHolding`), and nothing remembers the last one used. Save stays disabled until something is checked, and becomes "Remove bookmark" when a bookmarked selection has every box unchecked. `planBookmarkSave` turns the boxes into writes: a newly checked collection gets the selection, an unchecked one loses every bookmark overlapping it (even one reaching past the selection), and one left checked is not touched. "New collection" adds a checked name to the list, which is saved only with the bookmark.
-- **Saving** (`saveBookmarks`) adds to each collection one transaction at a time, then removes, since the rules accept one change to a count per write. `addBookmark` creates the collection in the same transaction when it does not exist yet, raising both counts in one write to the record (`addToCounts`); the rules check that a bookmark's `collectionId` names one of the user's collections after the write (`existsAfter`). Until the default collection exists, the reader offers it anyway (`needsDefaultCollection`), with a count of 0.
+- **Saving** (`saveBookmarks`) adds to each collection one transaction at a time, then removes, since the rules accept one change to a count per write. `addBookmark` creates the collection in the same transaction when it does not exist yet, raising both counts in one write to the record (`addToCounts`); the rules check that a bookmark's `collectionId` names one of the user's collections after the write (`existsAfter`). Someone with no collections is offered the default one before it exists, with a count of 0.
 - **My verses**, under Bookmarks, has a collection picker with counts (`CollectionPicker`), followed by Rename, a red trash button for Delete, and New collection; on phones those three are in a "⋯" menu. Rename and New edit the name in place. In All, a bookmark is labelled "Bookmark in <collection>", and its remove button reads "Remove from <collection>".
 - **Deleting a collection** asks first, saying how many bookmarks go with it (`DeleteCollectionDialog`), then calls the `deleteCollection` function. The app cannot do it, since it would lower `annotationCount` by more than one in a write, so the rules refuse every delete of a collection. The function checks App Check and that the caller can write (`requireWriter`: a verified email, not blocked), and reaches only `users/{caller}/collections`. It deletes the bookmarks in transactions of up to 499 with the lowered count, then the collection with its count, then sweeps once more for any bookmark added meanwhile, which the rules refuse once the collection is gone. Bookmarks go first, so a failure partway leaves the collection to delete again. It runs as `sa-bc-delete-collection-<env>`.
 
@@ -382,33 +359,6 @@ sequenceDiagram
 ```
 
 `tests/rules/collections.spec.ts`, `tests/functions/deleteCollection.spec.ts` and `apps/web/e2e/bookmark-collections.spec.ts` cover this.
-
-**Bookmarks from before collections** have no `collectionId`. `collectionIdOf` reads them as in `default`, so the reader shows them in "Bookmarks" until they are migrated, but My verses lists a collection by query, so it shows them only after. `scripts/migrate-bookmark-collections.ts` makes each such user's default collection, counting it, and puts their bookmarks in it, through the Admin SDK; [DEPLOYMENT.md](docs/DEPLOYMENT.md#data-migrations) says how to run it. Like the highlight colors migration, it writes a bookmark only if it is unchanged since it was read, and is safe to run again. Once it has run on both projects, `collectionIdOf`'s fallback and `needsDefaultCollection`'s second case can go, in a later change.
-
-```mermaid
-flowchart LR
-  script["migrate-bookmark-collections.ts<br/>--project, --write"] --> users["users (listDocuments)"]
-  users --> query["annotations<br/>where type == bookmark"]
-  query --> check{"has collectionId?"}
-  check -- "yes" --> skip["leave it"]
-  check -- "no" --> collection["Transaction: create collections/default<br/>and collectionCount + 1, unless it exists"]
-  collection --> write["BulkWriter update collectionId: default<br/>if lastUpdateTime unchanged"]
-```
-
-### Highlights From Before Colors
-
-Highlights saved before colors have no `color` field. The rules require one on new highlights, and let only a highlight's `color` and verses (with `updatedAt`) change, which also gives an old highlight its first color whenever part of it changes. Until every old one is migrated, `highlightColorOf` reads a missing color as yellow, the only color there was.
-
-`scripts/migrate-highlight-colors.ts` writes yellow into each highlight with no color, through the Admin SDK; [DEPLOYMENT.md](docs/DEPLOYMENT.md#data-migrations) says how to run it. It reads each user's highlights, and writes only if a highlight is unchanged since it was read, so a color someone chooses while it runs is never overwritten. It is safe to run again. Once it has run on both projects, `highlightColorOf`'s fallback can go, in a later change.
-
-```mermaid
-flowchart LR
-  script["migrate-highlight-colors.ts<br/>--project, --write"] --> users["users (listDocuments)"]
-  users --> query["annotations<br/>where type == highlight"]
-  query --> check{"has color?"}
-  check -- "yes" --> skip["leave it"]
-  check -- "no" --> write["BulkWriter update color: yellow<br/>if lastUpdateTime unchanged"]
-```
 
 ## Verse of the Day
 
@@ -812,7 +762,7 @@ Admins block an account that misuses Bible Center. A blocked account can still r
 - **The function:** `blockAccount` in `apps/functions` is a callable function, so it can find an account by email with the Admin SDK, which the People page needs. It checks the caller as `isAdmin` does (`requireAdmin`), refuses to block the caller, and writes the record. With `removeContent`, `userContent.ts` also takes away the account's upvotes (each with its count, as the rules require of people), deletes its reports and the verses it added, and rejects the topics it started. Those queries need the collection-group single-field indexes on `votes.uid` and `verses.createdBy` in `firestore.indexes.json`.
 - **In the app:** the People page blocks by email and lists blocked accounts with Unblock (`BlockedAccounts`). On the Review page, admins see when the account behind each reported verse, report and new topic joined, read from `users/{uid}.createdAt`, which the rules let admins read, and can block it there (`AccountLine`). Both use `BlockDialog` and `useBlockedAccounts`.
 - **For the blocked account:** the auth store reads its own `blockedUsers` entry at sign-in (`isAccountBlocked`), and checks again whenever a save is refused for permission (`wasRefusedForBlock`, from the query client's mutation cache and from the report and add-verse dialogs). While `isBlocked`, each place that would save says why it cannot, with `BlockedNotice` and the support address in `SupportContact`, and turns its controls off: topic votes, adding and reporting; the reader's annotation tools and note editing; the memory list; Remove on My verses and Memorize; and, for staff, the Review and People pages through `RoleGate` and setting the verse of the day. Reading, practicing and the word study work as before.
-- **Service account:** `blockAccount` runs as `sa-bc-block-account-dev`, which can read and write Firestore and look up accounts, and nothing else; see [DEPLOYMENT.md](docs/DEPLOYMENT.md#cloud-functions).
+- **Service account:** `blockAccount` runs as `sa-bc-block-account-<env>`, which can read and write Firestore and look up accounts, and nothing else; see [DEPLOYMENT.md](docs/DEPLOYMENT.md#cloud-functions).
 
 ```mermaid
 sequenceDiagram
@@ -845,7 +795,7 @@ Anyone signed in can delete their account from the account menu or the phone men
 - **What goes:** `deleteAccount` in `apps/functions` takes away the account's upvotes with their counts and deletes its reports (shared with [blocking](#blocking) in `userContent.ts`), then deletes `users/{uid}` with its annotations, bookmark collections and memory list, its `blockedUsers` entry, and its `roles` entry, then the account itself. The account goes last, so a failure partway leaves the person signed in to try again.
 - **What stays:** the verses it added and the topics it started, which others may have upvoted or added to, with `createdBy` removed (`unlinkAddedContent`), so nothing links them to the person.
 - **The role**, keyed by email, is removed only for a verified email (`requireSignedIn`), since anyone can register an unverified account with someone else's address.
-- **Service account:** it runs as `sa-bc-delete-account-dev`, the only one allowed to delete accounts; see [DEPLOYMENT.md](docs/DEPLOYMENT.md#cloud-functions).
+- **Service account:** it runs as `sa-bc-delete-account-<env>`, the only one allowed to delete accounts; see [DEPLOYMENT.md](docs/DEPLOYMENT.md#cloud-functions).
 
 ```mermaid
 sequenceDiagram
@@ -981,7 +931,7 @@ Before finishing a change, check whether it touches a source below, and update t
 | Diagram | Sources | State |
 | --- | --- | --- |
 | [System Overview](#system-overview) | `firebase.json`, `apps/web/src/firebase/`, `apps/functions/` | Partly built |
-| [Reading Flow](#reading-flow) | `apps/web/src/pages/ReaderPage.tsx`, `apps/web/src/bible/translations.ts`, `scripts/build-bible-data.ts` | Built, ESV planned |
+| [Reading Flow](#reading-flow) | `apps/web/src/pages/ReaderPage.tsx`, `apps/web/src/bible/translations.ts`, `scripts/build-bible-data.ts` | Built |
 | [Search](#search) | `apps/web/src/pages/SearchPage.tsx`, `packages/core/src/references.ts`, `apps/web/src/bible/phraseSearch.ts`, `scripts/build-bible-data.ts` | Built |
 | [Annotations](#annotations), data model, selection and pages | `firestore.rules`, `packages/core/src/annotations.ts`, `packages/core/src/collections.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/components/reader/ChapterVerses.tsx`, `apps/web/src/firebase/settings.ts`, `firestore.indexes.json`, `apps/web/src/components/annotationQueryKeys.ts`, `apps/web/src/components/myVerses/`, `apps/web/src/pages/MyVersesPage.tsx` | Built |
 | [Memorization](#memorization), flow and data model | `packages/core/src/memorize.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/components/memorize/`, `apps/web/src/pages/MemorizePage.tsx`, `apps/web/src/pages/MemorizePracticePage.tsx`, `firestore.rules` | Built |
@@ -995,7 +945,6 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Two-Step Sign-In](#two-step-sign-in) | `firestore.rules`, `apps/web/src/firebase/twoStep.ts`, `apps/web/src/components/account/TwoStepSetup.tsx`, `apps/web/src/components/RoleGate.tsx`, `apps/web/src/stores/auth.ts`, `apps/functions/src/checkSignUpEmail.ts` | Built |
 | [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
-| [Bookmark Collections](#bookmark-collections), deleting one and the migration | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `scripts/migrate-bookmark-collections.ts`, `scripts/bookmark-collections-migration.ts`, `firestore.rules` | Built |
-| [Highlights From Before Colors](#highlights-from-before-colors) | `scripts/migrate-highlight-colors.ts`, `scripts/highlight-colors-migration.ts`, `packages/core/src/annotations.ts`, `firestore.rules` | Built |
+| [Bookmark Collections](#bookmark-collections), deleting one | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `firestore.rules` | Built |
 | [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
 | [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |

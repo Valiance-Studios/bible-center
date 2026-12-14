@@ -11,7 +11,7 @@ export interface StudyWord extends VerseWord {
   entry: LexiconEntry | null;
 }
 
-/** The translations whose Greek the word data follows. Others, such as the ESV, use the BSB's. */
+/** The translations whose Greek the word data follows. Any other uses the BSB's. */
 function wordTranslationOf(translationId: string): WordTranslation {
   return translationId === 'kjv' ? 'kjv' : 'bsb';
 }
