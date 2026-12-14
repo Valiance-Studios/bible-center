@@ -35,6 +35,7 @@ describe('deleteAccount', () => {
     await db.doc(`users/${grace}`).set({translationId: 'kjv', createdAt: new Date(), annotationCount: 1});
     await db.doc(`users/${grace}/annotations/a1`).set({type: 'note', text: 'Private words.'});
     await db.doc(`users/${grace}/memoryVerses/19023001`).set({status: 'learning'});
+    await db.doc(`users/${grace}/collections/default`).set({name: 'Bookmarks'});
     await db.doc(`roles/grace@example.com`).set({role: 'reviewer'});
     await db.doc(`blockedUsers/${grace}`).set({email: 'grace@example.com'});
     // A verse Grace added, which someone else also upvoted, and her vote on someone else's verse.
@@ -57,6 +58,7 @@ describe('deleteAccount', () => {
       `users/${grace}`,
       `users/${grace}/annotations/a1`,
       `users/${grace}/memoryVerses/19023001`,
+      `users/${grace}/collections/default`,
       'roles/grace@example.com',
       `blockedUsers/${grace}`,
       `topics/grief/verses/40005004/votes/${grace}`,

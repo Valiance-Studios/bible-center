@@ -14,29 +14,65 @@ import classes from './AnnotationItem.module.scss';
 
 const TYPE_LABELS: Record<AnnotationType, string> = {highlight: 'Highlight', bookmark: 'Bookmark', note: 'Note'};
 
-/** What kind of annotation it is, naming a highlight's color, such as "Green highlight". */
-function kindOf(annotation: Annotation): string {
-  return annotation.type === 'highlight'
-    ? `${HIGHLIGHT_COLOR_NAMES[highlightColorOf(annotation)]} highlight`
-    : TYPE_LABELS[annotation.type];
+/**
+ * What kind of annotation it is, naming a highlight's color, such as "Green highlight", and a bookmark's collection
+ * when it has one to show, such as "Bookmark in Comfort".
+ */
+function kindOf(annotation: Annotation, collectionName: string | undefined): string {
+  if (annotation.type === 'highlight') {
+    return `${HIGHLIGHT_COLOR_NAMES[highlightColorOf(annotation)]} highlight`;
+  }
+
+  return collectionName ? `${TYPE_LABELS[annotation.type]} in ${collectionName}` : TYPE_LABELS[annotation.type];
+}
+
+/** The remove button's words, and what the confirmation says it removes. */
+function removalOf(annotation: Annotation, title: string, collection: string | undefined) {
+  if (annotation.type === 'bookmark' && collection) {
+    return {
+      action: `Remove from ${collection}`,
+      label: `Remove from ${collection}, ${title}`,
+      description: `This removes ${title} from ${collection}.`,
+    };
+  }
+
+  const label = TYPE_LABELS[annotation.type].toLowerCase();
+
+  return {
+    action: `Remove ${label}`,
+    label: `Remove ${label} on ${title}`,
+    description: `This removes the ${label} on ${title}.`,
+  };
 }
 
 interface AnnotationItemProps {
   annotation: Annotation;
   reference: VerseReference;
   translation: TranslationProvider;
+  /** A bookmark's collection, which its remove button names. */
+  collectionName?: string;
+  /** Whether the kind names the collection, as in the All view, where a verse in two collections is listed twice. */
+  showsCollection: boolean;
   isRemoving: boolean;
   /** Resolves once removed. Called after the person confirms. Left out when it cannot be removed, as for a blocked account. */
   onRemove?: () => Promise<unknown>;
 }
 
 /** One highlight, bookmark or note on My verses, with its verses in the selected translation. */
-export function AnnotationItem({annotation, reference, translation, isRemoving, onRemove}: AnnotationItemProps) {
+export function AnnotationItem({
+  annotation,
+  reference,
+  translation,
+  collectionName,
+  showsCollection,
+  isRemoving,
+  onRemove,
+}: AnnotationItemProps) {
   const chapter = {book: reference.book, chapter: reference.startChapter};
   const span = spanOf(annotation);
   const {text, isPending, isError, retry} = usePassage(reference, translation);
   const title = formatReference(reference);
-  const label = TYPE_LABELS[annotation.type].toLowerCase();
+  const removal = removalOf(annotation, title, collectionName);
   const [isConfirming, setIsConfirming] = useState(false);
 
   return (
@@ -45,7 +81,7 @@ export function AnnotationItem({annotation, reference, translation, isRemoving, 
         <Link className={classes.reference} to={`${chapterPath(chapter)}#v${span.start}`}>
           {title}
         </Link>
-        <span className={classes.kind}>{kindOf(annotation)}</span>
+        <span className={classes.kind}>{kindOf(annotation, showsCollection ? collectionName : undefined)}</span>
       </div>
 
       {isPending && <Loader size="sm" mt={8} aria-label={`Loading ${title}`} />}
@@ -79,17 +115,17 @@ export function AnnotationItem({annotation, reference, translation, isRemoving, 
         <button
           type="button"
           className={classes.remove}
-          aria-label={`Remove ${label} on ${title}`}
+          aria-label={removal.label}
           onClick={() => setIsConfirming(true)}
         >
-          {`Remove ${label}`}
+          {removal.action}
         </button>
       )}
 
       {isConfirming && onRemove && (
         <RemoveDialog
-          label={label}
-          title={title}
+          action={removal.action}
+          description={removal.description}
           isRemoving={isRemoving}
           onConfirm={onRemove}
           onClose={() => setIsConfirming(false)}

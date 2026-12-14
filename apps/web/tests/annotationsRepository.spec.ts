@@ -82,15 +82,21 @@ describe('listAnnotationPage', () => {
   it('fails when offline, rather than reporting no annotations', async () => {
     vi.mocked(getDocs).mockResolvedValue(snapshot(true));
 
-    await expect(listAnnotationPage('uid', {type: null, order: 'recent', after: null, pageSize: 2})).rejects.toThrow(
-      'Could not reach Firestore',
-    );
+    await expect(
+      listAnnotationPage('uid', {type: null, collectionId: null, order: 'recent', after: null, pageSize: 2}),
+    ).rejects.toThrow('Could not reach Firestore');
   });
 
   it('asks for the newest first, one more than a page, and gives a cursor when more follow', async () => {
     vi.mocked(getDocs).mockResolvedValue(snapshot(false, [highlight('a'), highlight('b'), highlight('c')]));
 
-    const page = await listAnnotationPage('uid', {type: null, order: 'recent', after: null, pageSize: 2});
+    const page = await listAnnotationPage('uid', {
+      type: null,
+      collectionId: null,
+      order: 'recent',
+      after: null,
+      pageSize: 2,
+    });
 
     expect(constraints()).toEqual(['orderBy createdAt desc', 'limit 3']);
     expect(page.annotations.map(({id}) => id)).toEqual(['a', 'b']);
@@ -102,6 +108,7 @@ describe('listAnnotationPage', () => {
 
     const page = await listAnnotationPage('uid', {
       type: 'note',
+      collectionId: null,
       order: 'bible',
       after: {id: 'b'} as never,
       pageSize: 2,
@@ -116,5 +123,42 @@ describe('listAnnotationPage', () => {
     ]);
     expect(page.annotations.map(({id}) => id)).toEqual(['c']);
     expect(page.next).toBeNull();
+  });
+
+  it("lists one collection's bookmarks by its id alone, since only bookmarks have one", async () => {
+    vi.mocked(getDocs).mockResolvedValue(
+      snapshot(false, [
+        {
+          id: 'mark',
+          data: {
+            type: 'bookmark',
+            collectionId: 'comfort',
+            chapterId: '19023',
+            startVerse: '19023004',
+            endVerse: '19023004',
+          },
+        },
+      ]),
+    );
+
+    const page = await listAnnotationPage('uid', {
+      type: 'bookmark',
+      collectionId: 'comfort',
+      order: 'recent',
+      after: null,
+      pageSize: 2,
+    });
+
+    expect(constraints()).toEqual(['where collectionId == comfort', 'orderBy createdAt desc', 'limit 3']);
+    expect(page.annotations).toEqual([
+      {
+        id: 'mark',
+        type: 'bookmark',
+        collectionId: 'comfort',
+        chapterId: '19023',
+        startVerse: '19023004',
+        endVerse: '19023004',
+      },
+    ]);
   });
 });

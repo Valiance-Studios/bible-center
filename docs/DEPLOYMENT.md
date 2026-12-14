@@ -49,6 +49,14 @@ If a deploy fails for lack of a permission, the job's log names it; grant the na
 
 **Before a release that adds a new callable function,** swap Cloud Functions Developer for Cloud Functions Admin (`roles/cloudfunctions.admin`) in both projects. The CLI makes a new callable public with `cloudfunctions.functions.setIamPolicy`, which only Admin has, and refuses the deploy without it. That pull request's Notes should say so.
 
+Staging can skip the swap: deploy the new function there by hand before merging, as an Owner (`npm run deploy:staging -- --only functions:<name>`), and the release only updates it, which Developer allows. Production deploys only what is on `main`, so its deploy account needs Admin for that release. After the release, check the function answers 401 when called signed out, then swap production back to Developer:
+
+```sh
+PROJECT=vs-bible-center-prod; DEPLOY=sa-bc-github-deploy-prod@$PROJECT.iam.gserviceaccount.com
+gcloud projects add-iam-policy-binding $PROJECT --member "serviceAccount:$DEPLOY" --role roles/cloudfunctions.developer --condition None
+gcloud projects remove-iam-policy-binding $PROJECT --member "serviceAccount:$DEPLOY" --role roles/cloudfunctions.admin --condition None
+```
+
 To set it up in a new project, with `PROJECT`, `ENV` and the function accounts as in [Cloud Functions](#cloud-functions):
 
 ```sh
@@ -194,11 +202,14 @@ Some releases change how existing data is stored, and come with a script that up
 | Script | After the release that | Does |
 | --- | --- | --- |
 | `scripts/migrate-highlight-colors.ts` | Added highlight colors | Makes each highlight saved before colors yellow; see [Highlights From Before Colors](../ARCHITECTURE.md#highlights-from-before-colors) |
+| `scripts/migrate-bookmark-collections.ts` | Added bookmark collections | Puts each bookmark saved before collections into its owner's "Bookmarks", making that collection where needed; see [Bookmark Collections](../ARCHITECTURE.md#bookmark-collections). Until it runs, My verses does not list those bookmarks under Bookmarks, though the reader shows them |
 
 ```sh
 node scripts/migrate-highlight-colors.ts --project vs-bible-center-dev           # dry run: counts what it would change
 node scripts/migrate-highlight-colors.ts --project vs-bible-center-dev --write   # changes it
 ```
+
+Each script takes the same flags, such as `node scripts/migrate-bookmark-collections.ts --project vs-bible-center-dev --write`.
 
 Then the same with `vs-bible-center-prod`.
 
@@ -236,6 +247,7 @@ The functions live in `apps/functions`. Each runs as its own service account, wi
 | --- | --- | --- |
 | `blockAccount` | `sa-bc-block-account-<env>` | Cloud Datastore User (`roles/datastore.user`), Firebase Authentication Viewer (`roles/firebaseauth.viewer`) |
 | `deleteAccount` | `sa-bc-delete-account-<env>` | Cloud Datastore User (`roles/datastore.user`), Firebase Authentication Admin (`roles/firebaseauth.admin`), since it deletes accounts |
+| `deleteCollection` | `sa-bc-delete-collection-<env>` | Cloud Datastore User (`roles/datastore.user`): it reads the caller's block record and deletes their collection and its bookmarks |
 | `checkSignUpEmail` | `sa-bc-check-signup-email-<env>` | None: it only checks the new account's email against a list it carries |
 
 Create each account in each project before the release that adds its function, with a Google Cloud login that can manage IAM in the project, and let the deploy account use it (see [How GitHub Signs In](#how-github-signs-in)):
@@ -261,6 +273,9 @@ create_function_account sa-bc-block-account-$ENV blockAccount \
 create_function_account sa-bc-delete-account-$ENV deleteAccount \
   "Runs the deleteAccount Cloud Function: deletes a person's own account and its data." \
   roles/datastore.user roles/firebaseauth.admin
+create_function_account sa-bc-delete-collection-$ENV deleteCollection \
+  "Runs the deleteCollection Cloud Function: deletes one of a person's bookmark collections and its bookmarks." \
+  roles/datastore.user
 create_function_account sa-bc-check-signup-email-$ENV checkSignUpEmail \
   "Runs the checkSignUpEmail blocking function: turns away sign-ups from temporary email services."
 ```

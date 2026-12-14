@@ -112,7 +112,9 @@ test.describe('in a narrow window', () => {
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}});
 
-  test("a verse's tools open its words in a sheet, and the page does not scroll sideways", async ({page}) => {
+  test("a verse's tools open its words in a sheet that fits its contents, and the page does not scroll sideways", async ({
+    page,
+  }) => {
     await page.goto('/read/john/1');
     await expect(page.getByRole('complementary')).toHaveCount(0);
 
@@ -124,6 +126,10 @@ test.describe('on a phone', () => {
     await expect(sheet.getByRole('heading', {name: 'Greek words in verse 1'})).toBeVisible();
     await sheet.getByRole('button', {name: /, archē, /}).click();
     await expect(sheet.getByRole('definition').filter({hasText: 'beginning'}).first()).toBeVisible();
+
+    const box = await sheet.boundingBox();
+
+    expect(box?.height).toBeLessThan(844 * 0.8);
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

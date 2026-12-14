@@ -8,6 +8,12 @@ export type {
   HighlightPlan,
   VerseSpan,
 } from './annotations';
+export type {
+  BookmarkCollection,
+  BookmarkSavePlan,
+  DeleteCollectionRequest,
+  DeleteCollectionResult,
+} from './collections';
 export type {DailyVerse, DailyVerseList} from './dailyVerses';
 export type {BibleBook, ChapterRef, ChapterText, SearchableVerse, Verse} from './bibleBooks';
 export type {BibleSection} from './bibleSections';
@@ -46,6 +52,17 @@ export {
   spansOverlap,
   verseIdIn,
 } from './annotations';
+export {
+  COLLECTION_NAME_MAX_LENGTH,
+  collectionIdOf,
+  collectionsHolding,
+  DEFAULT_COLLECTION_ID,
+  DEFAULT_COLLECTION_NAME,
+  isCollectionName,
+  needsDefaultCollection,
+  normalizeCollectionName,
+  planBookmarkSave,
+} from './collections';
 export {automaticDailyVerse, DAILY_VERSE_COUNT, dateKeyOf, dayOfLeapYear, isDateKey} from './dailyVerses';
 export {BIBLE_BOOKS, chapterTitle, isOldTestament, nextChapter, parseChapterRef, previousChapter} from './bibleBooks';
 export {BIBLE_SECTIONS} from './bibleSections';

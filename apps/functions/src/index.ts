@@ -6,9 +6,10 @@ import {onCall} from 'firebase-functions/v2/https';
 import {beforeUserCreated} from 'firebase-functions/v2/identity';
 import {defineString} from 'firebase-functions/params';
 import {blockAccount as block, parseBlockAccountRequest} from './blockAccount.ts';
-import {requireAdmin, requireSignedIn} from './caller.ts';
+import {requireAdmin, requireSignedIn, requireWriter} from './caller.ts';
 import {checkSignUpEmail as checkEmail} from './checkSignUpEmail.ts';
 import {deleteAccount as deleteOwnAccount} from './deleteAccount.ts';
+import {deleteCollection as deleteOwnCollection, parseDeleteCollectionRequest} from './deleteCollection.ts';
 
 /** The emulators do not check App Check, so requests there carry no token to enforce. */
 const enforceAppCheck = process.env.FUNCTIONS_EMULATOR !== 'true';
@@ -23,6 +24,12 @@ export const blockAccount = onCall(
 export const deleteAccount = onCall(
   {serviceAccount: defineString('DELETE_ACCOUNT_SERVICE_ACCOUNT'), enforceAppCheck},
   async (request) => deleteOwnAccount(requireSignedIn(request.auth)),
+);
+
+/** Anyone who can save deletes one of their own bookmark collections, with its bookmarks, from My verses. */
+export const deleteCollection = onCall(
+  {serviceAccount: defineString('DELETE_COLLECTION_SERVICE_ACCOUNT'), enforceAppCheck},
+  async (request) => deleteOwnCollection(await requireWriter(request.auth), parseDeleteCollectionRequest(request.data)),
 );
 
 /** Turns away sign-ups from temporary email services. Identity Platform calls it before creating any account. */

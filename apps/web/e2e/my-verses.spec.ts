@@ -18,6 +18,13 @@ async function mark(page: Page, verses: number[], action: 'Highlight yellow' | '
   }
 
   await page.getByRole('button', {name: action, exact: true}).click();
+
+  // A first bookmark goes into Bookmarks, made as it is saved.
+  if (action === 'Bookmark') {
+    await page.getByRole('checkbox', {name: /Bookmarks/}).check();
+    await page.getByRole('button', {name: 'Save', exact: true}).click();
+  }
+
   await expect(page.getByRole('button', {name: action, exact: true})).toHaveCount(0);
 }
 
@@ -105,21 +112,21 @@ test('removing asks first, then takes it off the list and out of the reader', as
   await openMyVerses(page);
   await expect(references(page)).toHaveText(['Psalm 23:2', 'Psalm 23:1']);
 
-  await page.getByRole('button', {name: 'Remove bookmark on Psalm 23:1'}).click();
-  await expect(page.getByRole('dialog', {name: 'Remove bookmark?'})).toContainText(
-    'This removes the bookmark on Psalm 23:1. It cannot be undone.',
+  await page.getByRole('button', {name: 'Remove from Bookmarks, Psalm 23:1'}).click();
+  await expect(page.getByRole('dialog', {name: 'Remove from Bookmarks?'})).toContainText(
+    'This removes Psalm 23:1 from Bookmarks. It cannot be undone.',
   );
   await page.getByRole('button', {name: 'Cancel'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(references(page)).toHaveText(['Psalm 23:2', 'Psalm 23:1']);
 
-  await page.getByRole('button', {name: 'Remove bookmark on Psalm 23:1'}).click();
-  await page.getByRole('dialog').getByRole('button', {name: 'Remove bookmark'}).click();
+  await page.getByRole('button', {name: 'Remove from Bookmarks, Psalm 23:1'}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Remove from Bookmarks'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(references(page)).toHaveText(['Psalm 23:2']);
 
   await page.getByRole('button', {name: 'Bookmarks', exact: true}).click();
-  await expect(page.getByText('You have no bookmarks yet.')).toBeVisible();
+  await expect(page.getByText('Nothing in Bookmarks yet.', {exact: false})).toBeVisible();
 
   await page.getByRole('button', {name: 'All', exact: true}).click();
   await page.getByRole('link', {name: 'Psalm 23:2'}).click();

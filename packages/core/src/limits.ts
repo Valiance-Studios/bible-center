@@ -7,6 +7,8 @@ export const WRITE_LIMITS = {
   annotations: 5000,
   /** Verses and passages on the memory list. */
   memoryVerses: 500,
+  /** Bookmark collections. */
+  collections: 100,
 } as const;
 
 export type CountedKind = keyof typeof WRITE_LIMITS;

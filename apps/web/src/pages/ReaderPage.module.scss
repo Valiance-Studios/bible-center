@@ -51,6 +51,11 @@
 }
 
 // The word panel's sheet on phones.
+// Mantine leaves the drawer's size unset for "auto", which makes it fill the screen, so it fits its contents here.
+.sheetContent {
+  height: auto;
+}
+
 .sheet {
   max-height: 70vh;
   overflow-y: auto;

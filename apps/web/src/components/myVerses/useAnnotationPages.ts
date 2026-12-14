@@ -9,14 +9,22 @@ export const ANNOTATION_PAGE_SIZE = 20;
 
 const NO_ANNOTATIONS: Annotation[] = [];
 
-/** A user's annotations a page at a time, filtered and ordered by Firestore, and a way to remove one. */
-export function useAnnotationPages(uid: string | undefined, type: AnnotationType | null, order: AnnotationOrder) {
+/**
+ * A user's annotations a page at a time, filtered by type or by bookmark collection and ordered by Firestore, and a
+ * way to remove one.
+ */
+export function useAnnotationPages(
+  uid: string | undefined,
+  type: AnnotationType | null,
+  collectionId: string | null,
+  order: AnnotationOrder,
+) {
   const queryClient = useQueryClient();
   const {data, isError, isFetchNextPageError, isLoading, refetch, hasNextPage, fetchNextPage, isFetchingNextPage} =
     useInfiniteQuery({
-      queryKey: annotationQueryKeys.pages(uid, type, order),
+      queryKey: annotationQueryKeys.pages(uid, type, collectionId, order),
       queryFn: ({pageParam}) =>
-        listAnnotationPage(uid ?? '', {type, order, after: pageParam, pageSize: ANNOTATION_PAGE_SIZE}),
+        listAnnotationPage(uid ?? '', {type, collectionId, order, after: pageParam, pageSize: ANNOTATION_PAGE_SIZE}),
       initialPageParam: null as AnnotationCursor | null,
       getNextPageParam: (lastPage) => lastPage.next,
       enabled: uid !== undefined,

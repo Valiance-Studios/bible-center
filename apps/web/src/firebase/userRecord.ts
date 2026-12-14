@@ -14,6 +14,7 @@ export function userRecordRef(uid: string) {
 const COUNT_FIELDS: Record<CountedKind, {count: string; change: string}> = {
   annotations: {count: 'annotationCount', change: 'annotationChange'},
   memoryVerses: {count: 'memoryVerseCount', change: 'memoryVerseChange'},
+  collections: {count: 'collectionCount', change: 'collectionChange'},
 };
 
 const STAMP_FIELDS: Record<CooldownKind, string> = {
@@ -49,15 +50,34 @@ function countOf(record: DocumentData, kind: CountedKind): number {
   return typeof count === 'number' ? count : 0;
 }
 
-/** Counts one more, as the rules require when creating a counted document, unless the limit is reached. */
-export function addToCount(transaction: Transaction, uid: string, record: DocumentData, kind: CountedKind): void {
-  const count = countOf(record, kind);
+/**
+ * Counts one more of each kind, as the rules require when creating counted documents, unless a limit is reached.
+ * The counts change in one write to the record, for a transaction that creates documents of more than one kind.
+ */
+export function addToCounts(
+  transaction: Transaction,
+  uid: string,
+  record: DocumentData,
+  kinds: readonly CountedKind[],
+): void {
+  const fields: Record<string, number> = {};
 
-  if (count >= WRITE_LIMITS[kind]) {
-    throw new WriteLimitError({type: 'count', kind});
+  for (const kind of kinds) {
+    const count = countOf(record, kind);
+
+    if (count >= WRITE_LIMITS[kind]) {
+      throw new WriteLimitError({type: 'count', kind});
+    }
+
+    fields[COUNT_FIELDS[kind].count] = count + 1;
   }
 
-  transaction.set(userRecordRef(uid), {[COUNT_FIELDS[kind].count]: count + 1}, {merge: true});
+  transaction.set(userRecordRef(uid), fields, {merge: true});
+}
+
+/** Counts one more, as the rules require when creating a counted document, unless the limit is reached. */
+export function addToCount(transaction: Transaction, uid: string, record: DocumentData, kind: CountedKind): void {
+  addToCounts(transaction, uid, record, [kind]);
 }
 
 /** Counts one fewer, naming the document deleted alongside, as the rules require. Documents made before counts leave it at 0. */

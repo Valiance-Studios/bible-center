@@ -35,6 +35,8 @@ export type AnnotationCursor = QueryDocumentSnapshot;
 export interface AnnotationPageRequest {
   /** Only annotations of this type, or every type when null. */
   type: AnnotationType | null;
+  /** Only the bookmarks in this collection, when set. Only bookmarks have one, so it stands in for `type`. */
+  collectionId: string | null;
   order: AnnotationOrder;
   /** The previous page's `next`, or null for the first page. */
   after: AnnotationCursor | null;
@@ -49,7 +51,7 @@ export interface AnnotationPage {
 
 /**
  * Verse ids sort canonically as plain strings, so Bible order is theirs. Firestore breaks ties by document id.
- * Each ordering, alone and after a type filter, needs an index in `firestore.indexes.json`.
+ * Each ordering, alone and after a type or collection filter, needs an index in `firestore.indexes.json`.
  */
 const ORDERINGS: Record<AnnotationOrder, QueryConstraint[]> = {
   recent: [orderBy('createdAt', 'desc')],
@@ -57,12 +59,12 @@ const ORDERINGS: Record<AnnotationOrder, QueryConstraint[]> = {
 };
 
 /** Mirrors `users/{uid}/annotations` in `firestore.rules`. */
-function annotationsOf(uid: string) {
+export function annotationsOf(uid: string) {
   return collection(db, 'users', uid, 'annotations');
 }
 
 function toAnnotation(document: QueryDocumentSnapshot): Annotation {
-  const {type, chapterId, startVerse, endVerse, text, color} = document.data() as NewAnnotation;
+  const {type, chapterId, startVerse, endVerse, text, color, collectionId} = document.data() as NewAnnotation;
 
   return {
     id: document.id,
@@ -72,6 +74,7 @@ function toAnnotation(document: QueryDocumentSnapshot): Annotation {
     endVerse,
     ...(text === undefined ? {} : {text}),
     ...(color === undefined ? {} : {color}),
+    ...(collectionId === undefined ? {} : {collectionId}),
   };
 }
 
@@ -84,12 +87,13 @@ export async function listChapterAnnotations(uid: string, chapterId: string): Pr
 /** One page of a user's annotations. It asks for one more than a page, to know whether another follows. */
 export async function listAnnotationPage(
   uid: string,
-  {type, order, after, pageSize}: AnnotationPageRequest,
+  {type, collectionId, order, after, pageSize}: AnnotationPageRequest,
 ): Promise<AnnotationPage> {
+  const filter = collectionId ? [where('collectionId', '==', collectionId)] : type ? [where('type', '==', type)] : [];
   const documents = await fetchFromServer(
     query(
       annotationsOf(uid),
-      ...(type ? [where('type', '==', type)] : []),
+      ...filter,
       ...ORDERINGS[order],
       ...(after ? [startAfter(after)] : []),
       limit(pageSize + 1),

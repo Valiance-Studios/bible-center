@@ -16,13 +16,14 @@ import {
 } from 'firebase/firestore';
 import {ALICE, BOB, createCounted, dbFor, deleteCounted, MALLORY, useRulesTestEnvironment} from './support';
 
-/** A valid annotation, a yellow highlight unless the overrides give another type. */
+/** A valid annotation, a yellow highlight unless the overrides give another type. Bookmarks are in Bookmarks. */
 function annotation(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   const type = overrides['type'] ?? 'highlight';
 
   return {
     type,
     ...(type === 'highlight' ? {color: 'yellow'} : {}),
+    ...(type === 'bookmark' ? {collectionId: 'default'} : {}),
     chapterId: '43003',
     startVerse: '43003016',
     endVerse: '43003018',
@@ -46,6 +47,7 @@ useRulesTestEnvironment(async (db) => {
   await setDoc(doc(db, 'users', BOB), {annotationCount: 5000});
   await setDoc(doc(db, 'users', ALICE, 'annotations', 'existing'), annotation());
   await setDoc(doc(db, 'users', ALICE, 'annotations', 'existing-note'), annotation({type: 'note', text: 'Old words.'}));
+  await setDoc(doc(db, 'users', ALICE, 'collections', 'default'), {name: 'Bookmarks'});
   await setDoc(doc(db, 'users', ALICE, 'annotations', 'existing-bookmark'), annotation({type: 'bookmark'}));
   // A highlight saved before there was a choice of color.
   const legacy = annotation();
@@ -113,6 +115,8 @@ describe('annotations', () => {
     ['an extra field', {tag: 'red'}],
     ['an unknown color', {color: 'red'}],
     ['a color on a bookmark', {type: 'bookmark', color: 'yellow'}],
+    ['a bookmark in a collection that does not exist', {type: 'bookmark', collectionId: 'missing'}],
+    ['a collection on a highlight', {collectionId: 'default'}],
     ['a color on a note', {type: 'note', text: 'My note.', color: 'yellow'}],
     ['a malformed verse id', {startVerse: '4300316'}],
     ['a backwards range', {startVerse: '43003018', endVerse: '43003016'}],
@@ -125,6 +129,14 @@ describe('annotations', () => {
     ['a client-chosen time', {createdAt: new Date(0)}],
   ])('rejects %s', async (_, overrides) => {
     await assertFails(addAnnotation(dbFor(ALICE), ALICE, annotation(overrides)));
+  });
+
+  it('requires a bookmark to be in a collection', async () => {
+    const withoutCollection = annotation({type: 'bookmark'});
+
+    delete withoutCollection['collectionId'];
+
+    await assertFails(addAnnotation(dbFor(ALICE), ALICE, withoutCollection));
   });
 
   it('requires both timestamps', async () => {

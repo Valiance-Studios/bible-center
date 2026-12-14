@@ -155,6 +155,7 @@ function Chapter({reference}: {reference: ChapterRef}) {
                 }
               }}
               wordsTool={isPhone ? {label: wordsLabel, onClick: () => setIsSheetOpen(true)} : undefined}
+              isPhone={isPhone}
             />
             <p className={classes.credit}>{translation.credit}</p>
           </>
@@ -168,7 +169,7 @@ function Chapter({reference}: {reference: ChapterRef}) {
           position="bottom"
           size="auto"
           title={wordsLabel}
-          classNames={{body: classes.sheet, title: classes.sheetTitle}}
+          classNames={{content: classes.sheetContent, body: classes.sheet, title: classes.sheetTitle}}
         >
           {wordStudy}
         </Drawer>

@@ -30,6 +30,24 @@ export function requireSignedIn(auth: CallableRequest['auth']): AccountHolder {
 }
 
 /**
+ * The caller, if they may change their own saved data: signed in with a verified email and not blocked, as
+ * `canWrite` in `firestore.rules` requires, since the Admin SDK skips the rules.
+ */
+export async function requireWriter(auth: CallableRequest['auth']): Promise<AccountHolder> {
+  const holder = requireSignedIn(auth);
+
+  if (!holder.verifiedEmail) {
+    throw new HttpsError('permission-denied', 'Verify your email first.');
+  }
+
+  if ((await db.doc(`blockedUsers/${holder.uid}`).get()).exists) {
+    throw new HttpsError('permission-denied', 'This account is blocked.');
+  }
+
+  return holder;
+}
+
+/**
  * The caller, if they are a signed-in admin with a verified email and a second sign-in step, who is not blocked. The same checks as `isAdmin`
  * in `firestore.rules`, since the Admin SDK skips the rules.
  */

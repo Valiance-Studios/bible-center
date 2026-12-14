@@ -9,12 +9,19 @@ import type {
 } from '@bible-center/core';
 
 import type {HighlightWrites, NewAnnotation} from '@/firebase/annotations';
+import type {CollectionSummary, NewBookmark} from '@/firebase/collections';
+import type {BookmarkChoice} from './BookmarkChoices';
 
 import {
   chapterIdOf,
+  collectionsHolding,
+  DEFAULT_COLLECTION_ID,
+  DEFAULT_COLLECTION_NAME,
   formatReference,
   highlightColorOf,
+  needsDefaultCollection,
   paintHighlights,
+  planBookmarkSave,
   selectionHighlightColor,
   selectVerse,
   spanContains,
@@ -24,14 +31,18 @@ import {
   WRITE_LIMITS,
 } from '@bible-center/core';
 
-import {useState} from 'react';
+import {useId, useState} from 'react';
 import {Link} from 'react-router';
-import {Alert} from '@mantine/core';
+import {Alert, Drawer, Popover} from '@mantine/core';
 import {memorizePath} from '@/bible/paths';
 import {BlockedNotice} from '@/components/BlockedNotice';
+import {collectionNameOf, joinNames} from '@/components/collections/collectionNames';
+import {useCollections} from '@/components/collections/useCollections';
 import {HIGHLIGHT_COLOR_NAMES} from '@/components/highlightColors';
 import {VerseText} from '@/components/VerseText';
+import {newCollectionId} from '@/firebase/collections';
 import {useAuthStore} from '@/stores/auth';
+import {BookmarkChoices} from './BookmarkChoices';
 import {HighlightSwatches} from './HighlightSwatches';
 import {NoteDialog} from './NoteDialog';
 import {useChapterAnnotations} from './useChapterAnnotations';
@@ -49,6 +60,8 @@ interface ChapterVersesProps {
   onSelectionChange: (selection: VerseSpan | null, options?: {keepWords?: boolean}) => void;
   /** A button among the selection's tools that shows the original words, such as "Hebrew words", on phones. */
   wordsTool?: {label: string; onClick: () => void};
+  /** Phones choose bookmark collections in a sheet rather than a popover. */
+  isPhone: boolean;
 }
 
 interface NoteEditor {
@@ -82,6 +95,7 @@ export function ChapterVerses({
   studiedVerse,
   onSelectionChange,
   wordsTool,
+  isPhone,
 }: ChapterVersesProps) {
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
@@ -95,18 +109,27 @@ export function ChapterVerses({
     isLoading,
     isSaving,
     hasError,
-    isFull,
+    fullKind,
     add,
+    saveBookmarks,
     removeAll,
     changeHighlights,
     updateNote,
   } = useChapterAnnotations(isAllowed ? user?.uid : undefined, reference);
+  const collections = useCollections(isAllowed ? user?.uid : undefined);
   // Until annotations load, an action cannot know what is already marked, and could add a duplicate instead of removing.
   const areActionsDisabled = isLoading || isSaving || hasLoadError;
   const [noteEditor, setNoteEditor] = useState<NoteEditor | null>(null);
+  const [isBookmarking, setIsBookmarking] = useState(false);
+  const bookmarkTitleId = useId();
   const highlights = ofType(annotations, 'highlight');
   const bookmarks = ofType(annotations, 'bookmark');
   const notes = ofType(annotations, 'note');
+  // The default collection is offered before it exists, so a first bookmark can create it.
+  const offeredCollections: CollectionSummary[] = needsDefaultCollection(collections.collections, bookmarks)
+    ? [{id: DEFAULT_COLLECTION_ID, name: DEFAULT_COLLECTION_NAME, bookmarkCount: 0}, ...collections.collections]
+    : collections.collections;
+  const isBookmarkDisabled = areActionsDisabled || collections.isLoading || collections.hasLoadError;
 
   const referenceTo = ({start, end}: VerseSpan): VerseReference => ({
     book: reference.book,
@@ -119,23 +142,33 @@ export function ChapterVerses({
 
   /** Closes the tools once a change is made, leaving the word panel on the verse. */
   function finishSelection() {
+    setIsBookmarking(false);
     onSelectionChange(null, {keepWords: true});
   }
 
   function tapVerse(verse: number): void {
     // Dragging across words to copy them should not also select the verse.
     if (!window.getSelection()?.toString()) {
+      setIsBookmarking(false);
       onSelectionChange(selectVerse(selection, verse));
     }
   }
 
-  function toNewAnnotation(type: AnnotationType, {start, end}: VerseSpan): NewAnnotation {
+  function clearSelection(): void {
+    setIsBookmarking(false);
+    onSelectionChange(null);
+  }
+
+  function versesOf({start, end}: VerseSpan): NewBookmark {
     return {
-      type,
       chapterId: chapterIdOf(reference),
       startVerse: verseIdIn(reference, start),
       endVerse: verseIdIn(reference, end),
     };
+  }
+
+  function toNewAnnotation(type: AnnotationType, span: VerseSpan): NewAnnotation {
+    return {type, ...versesOf(span)};
   }
 
   /** Makes a change to the selection's annotations, then closes the tools. */
@@ -150,13 +183,40 @@ export function ChapterVerses({
     finishSelection();
   }
 
-  /** Removes the selection's bookmarks if it has any, and otherwise adds one. */
-  function toggleBookmark(span: VerseSpan): Promise<void> {
-    const covering = overlapping(bookmarks, span);
+  /** The offered collections holding a bookmark that overlaps the selection, which start checked. */
+  function holdingCollections(span: VerseSpan): string[] {
+    return collectionsHolding(bookmarks, span).filter((id) => offeredCollections.some((each) => each.id === id));
+  }
 
-    return change(() =>
-      covering.length > 0 ? removeAll(covering.map(({id}) => id)) : add(toNewAnnotation('bookmark', span)),
-    );
+  /**
+   * Saves the bookmark popover: the selection goes into each newly checked collection, including any named there, and
+   * leaves each unchecked one; see `planBookmarkSave`.
+   */
+  async function saveBookmarkChoice(span: VerseSpan, {checked, newNames}: BookmarkChoice): Promise<void> {
+    const plan = planBookmarkSave(bookmarks, span, checked);
+    const addTo = [
+      ...offeredCollections.filter(({id}) => plan.addTo.includes(id)),
+      ...newNames.map((name) => ({id: newCollectionId(user?.uid ?? ''), name})),
+    ];
+    // Closes the tools, and the popover with them, once saved.
+    await change(() => saveBookmarks(versesOf(span), addTo, plan.removes));
+  }
+
+  /**
+   * "Bookmarks and Comfort", the collections a selection is bookmarked in, in the popover's order, or null when it is
+   * in none.
+   */
+  function bookmarkedIn(span: VerseSpan): string | null {
+    const order = (id: string) => {
+      const index = offeredCollections.findIndex((each) => each.id === id);
+
+      return index === -1 ? offeredCollections.length : index;
+    };
+    const names = collectionsHolding(bookmarks, span)
+      .sort((a, b) => order(a) - order(b))
+      .map((id) => collectionNameOf(offeredCollections, id));
+
+    return names.length > 0 ? joinNames(names) : null;
   }
 
   /**
@@ -179,23 +239,62 @@ export function ChapterVerses({
     return change(() => changeHighlights(writes));
   }
 
-  /** What the tools say about the selection, and how to change its highlight. */
-  function describeSelection(span: VerseSpan): string {
+  /** What the tools say about the selection's highlight, and how to change it. */
+  function describeHighlight(span: VerseSpan): string | null {
     const shared = selectionHighlightColor(highlights, span);
 
-    if (canAnnotate && shared) {
+    if (shared) {
       const name = HIGHLIGHT_COLOR_NAMES[shared].toLowerCase();
 
       return `${describe(span)} is highlighted ${name}. Choose another color to change it, or ${name} again to remove it.`;
     }
 
-    if (canAnnotate && overlapping(highlights, span).length > 0) {
+    if (overlapping(highlights, span).length > 0) {
       return `${describe(span)} is partly highlighted, or in more than one color. Choose a color to highlight all of it.`;
     }
 
-    return span.start === span.end && canAnnotate
+    return null;
+  }
+
+  /** What the tools say about the selection: its highlight and the collections it is bookmarked in. */
+  function describeSelection(span: VerseSpan): string {
+    if (!canAnnotate) {
+      return `${describe(span)} selected.`;
+    }
+
+    const highlight = describeHighlight(span);
+    const collectionNames = bookmarkedIn(span);
+
+    if (highlight && collectionNames) {
+      return `${highlight} It is bookmarked in ${collectionNames}.`;
+    }
+
+    if (highlight) {
+      return highlight;
+    }
+
+    if (collectionNames) {
+      return `${describe(span)} is bookmarked in ${collectionNames}.`;
+    }
+
+    return span.start === span.end
       ? `${describe(span)} selected. Select another verse to make a range.`
       : `${describe(span)} selected.`;
+  }
+
+  /** The bookmark popover's contents, for a popover or, on phones, a sheet. */
+  function bookmarkChoices(span: VerseSpan) {
+    return (
+      <BookmarkChoices
+        heading={isPhone ? undefined : {id: bookmarkTitleId, text: `Save ${describe(span)} to`}}
+        collections={offeredCollections}
+        initiallyChecked={holdingCollections(span)}
+        isSaving={isSaving}
+        onSave={(choice) => void saveBookmarkChoice(span, choice)}
+        onCancel={() => setIsBookmarking(false)}
+        isSheet={isPhone}
+      />
+    );
   }
 
   async function saveNote(text: string): Promise<void> {
@@ -286,14 +385,31 @@ export function ChapterVerses({
                         disabled={areActionsDisabled}
                         onChoose={(color) => void chooseHighlight(color, selection)}
                       />
-                      <button
-                        type="button"
-                        className={classes.tool}
-                        disabled={areActionsDisabled}
-                        onClick={() => void toggleBookmark(selection)}
+                      <Popover
+                        opened={isBookmarking && !isPhone}
+                        onChange={setIsBookmarking}
+                        position="bottom-start"
+                        width={340}
+                        shadow="md"
+                        trapFocus
+                        returnFocus
                       >
-                        {overlapping(bookmarks, selection).length > 0 ? 'Remove bookmark' : 'Bookmark'}
-                      </button>
+                        <Popover.Target>
+                          <button
+                            type="button"
+                            className={isBookmarking ? classes.toolOpen : classes.tool}
+                            aria-haspopup="dialog"
+                            aria-expanded={isBookmarking}
+                            disabled={isBookmarkDisabled}
+                            onClick={() => setIsBookmarking((open) => !open)}
+                          >
+                            {overlapping(bookmarks, selection).length > 0 ? 'Bookmarked' : 'Bookmark'}
+                          </button>
+                        </Popover.Target>
+                        <Popover.Dropdown className={classes.bookmarkPopover} aria-labelledby={bookmarkTitleId}>
+                          {isBookmarking && !isPhone && bookmarkChoices(selection)}
+                        </Popover.Dropdown>
+                      </Popover>
                       <button
                         type="button"
                         className={classes.tool}
@@ -312,7 +428,7 @@ export function ChapterVerses({
                   <Link className={classes.tool} to={memorizePath(referenceTo(selection))}>
                     Memorize
                   </Link>
-                  <button type="button" className={classes.tool} onClick={() => onSelectionChange(null)}>
+                  <button type="button" className={classes.tool} onClick={clearSelection}>
                     Clear selection
                   </button>
                 </div>
@@ -331,10 +447,16 @@ export function ChapterVerses({
       })}
 
       {hasError &&
-        (isFull ? (
+        (fullKind === 'annotations' ? (
           <Alert color="red" mt="md">
             {`You have ${WRITE_LIMITS.annotations.toLocaleString('en-US')} highlights, bookmarks and notes, the most one account can keep. Remove some in `}
             <Link to="/my-verses">My verses</Link>
+            {' to add more.'}
+          </Alert>
+        ) : fullKind === 'collections' ? (
+          <Alert color="red" mt="md">
+            {`You have ${WRITE_LIMITS.collections.toLocaleString('en-US')} collections, the most one account can keep. Delete some in `}
+            <Link to="/my-verses?show=bookmark">My verses</Link>
             {' to add more.'}
           </Alert>
         ) : (
@@ -342,6 +464,23 @@ export function ChapterVerses({
             Your change could not be saved. Check your connection and try again.
           </Alert>
         ))}
+
+      {isPhone && selection && (
+        <Drawer
+          opened={isBookmarking}
+          onClose={() => setIsBookmarking(false)}
+          position="bottom"
+          size="auto"
+          title={`Save ${describe(selection)} to`}
+          classNames={{
+            content: classes.bookmarkSheet,
+            body: classes.bookmarkSheetBody,
+            title: classes.bookmarkSheetTitle,
+          }}
+        >
+          {isBookmarking && bookmarkChoices(selection)}
+        </Drawer>
+      )}
 
       {noteEditor && (
         <NoteDialog
