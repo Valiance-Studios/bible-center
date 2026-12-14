@@ -16,9 +16,13 @@ import {
 } from 'firebase/firestore';
 import {ALICE, BOB, createCounted, dbFor, deleteCounted, MALLORY, useRulesTestEnvironment} from './support';
 
+/** A valid annotation, a yellow highlight unless the overrides give another type. */
 function annotation(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  const type = overrides['type'] ?? 'highlight';
+
   return {
-    type: 'highlight',
+    type,
+    ...(type === 'highlight' ? {color: 'yellow'} : {}),
     chapterId: '43003',
     startVerse: '43003016',
     endVerse: '43003018',
@@ -42,6 +46,12 @@ useRulesTestEnvironment(async (db) => {
   await setDoc(doc(db, 'users', BOB), {annotationCount: 5000});
   await setDoc(doc(db, 'users', ALICE, 'annotations', 'existing'), annotation());
   await setDoc(doc(db, 'users', ALICE, 'annotations', 'existing-note'), annotation({type: 'note', text: 'Old words.'}));
+  await setDoc(doc(db, 'users', ALICE, 'annotations', 'existing-bookmark'), annotation({type: 'bookmark'}));
+  // A highlight saved before there was a choice of color.
+  const legacy = annotation();
+
+  delete legacy['color'];
+  await setDoc(doc(db, 'users', ALICE, 'annotations', 'legacy-highlight'), legacy);
 });
 
 describe('annotations', () => {
@@ -66,6 +76,18 @@ describe('annotations', () => {
     await assertSucceeds(addAnnotation(db, ALICE, annotation({type: 'note', text: 'My note.'})));
   });
 
+  it.each(['yellow', 'green', 'blue', 'orange', 'purple'])('accepts a %s highlight', async (color) => {
+    await assertSucceeds(addAnnotation(dbFor(ALICE), ALICE, annotation({color})));
+  });
+
+  it('requires a color on a highlight', async () => {
+    const withoutColor = annotation();
+
+    delete withoutColor['color'];
+
+    await assertFails(addAnnotation(dbFor(ALICE), ALICE, withoutColor));
+  });
+
   it("never lets one user reach another user's", async () => {
     const db = dbFor(BOB);
 
@@ -88,7 +110,10 @@ describe('annotations', () => {
 
   it.each([
     ['an unknown type', {type: 'scribble'}],
-    ['an extra field', {color: 'red'}],
+    ['an extra field', {tag: 'red'}],
+    ['an unknown color', {color: 'red'}],
+    ['a color on a bookmark', {type: 'bookmark', color: 'yellow'}],
+    ['a color on a note', {type: 'note', text: 'My note.', color: 'yellow'}],
     ['a malformed verse id', {startVerse: '4300316'}],
     ['a backwards range', {startVerse: '43003018', endVerse: '43003016'}],
     ['a range across chapters', {endVerse: '43004001'}],
@@ -124,6 +149,31 @@ describe('annotations', () => {
     await assertSucceeds(updateDoc(note, {text: 'New words.', updatedAt: serverTimestamp()}));
     await assertFails(updateDoc(note, {endVerse: '43003020', updatedAt: serverTimestamp()}));
     await assertFails(updateDoc(note, {text: '', updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(note, {color: 'green', updatedAt: serverTimestamp()}));
+  });
+
+  it("only lets a highlight's color and verses change, within its chapter", async () => {
+    const annotations = annotationsOf(dbFor(ALICE), ALICE);
+    const highlight = doc(annotations, 'existing');
+
+    await assertSucceeds(updateDoc(highlight, {color: 'purple', updatedAt: serverTimestamp()}));
+    await assertSucceeds(updateDoc(highlight, {endVerse: '43003017', updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(highlight, {color: 'red', updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(highlight, {endVerse: '43004001', updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(highlight, {startVerse: '43003019', updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(highlight, {type: 'bookmark', color: null, updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(highlight, {color: 'green'}));
+    // One saved before colors gets its first one.
+    await assertSucceeds(
+      updateDoc(doc(annotations, 'legacy-highlight'), {color: 'blue', updatedAt: serverTimestamp()}),
+    );
+    await assertFails(updateDoc(doc(annotations, 'existing-bookmark'), {color: 'blue', updatedAt: serverTimestamp()}));
+  });
+
+  it("never lets one user recolor another user's highlight", async () => {
+    await assertFails(
+      updateDoc(doc(annotationsOf(dbFor(BOB), ALICE), 'existing'), {color: 'green', updatedAt: serverTimestamp()}),
+    );
   });
 });
 

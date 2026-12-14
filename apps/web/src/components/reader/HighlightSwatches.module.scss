@@ -1,0 +1,48 @@
+$phone-width: 900px;
+
+.swatches {
+  display: flex;
+  align-items: center;
+  margin-right: 4px;
+  padding-right: 8px;
+  border-right: 1px solid var(--bc-line);
+
+  @media (max-width: $phone-width) {
+    flex-basis: 100%;
+    margin-right: 0;
+    padding: 0 0 4px;
+    border-right: 0;
+    border-bottom: 1px solid var(--bc-line);
+  }
+}
+
+.label {
+  margin: 0 4px 0 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  color: var(--bc-ink);
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  &[aria-pressed='true'] .dot {
+    box-shadow:
+      0 0 0 2px var(--bc-page),
+      0 0 0 4px var(--bc-ink);
+  }
+}
+
+.dot {
+  color: var(--bc-ink);
+}

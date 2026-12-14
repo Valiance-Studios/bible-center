@@ -1,5 +1,13 @@
-import type {Annotation, AnnotationOrder, AnnotationType} from '@bible-center/core';
-import type {QueryConstraint, QueryDocumentSnapshot} from 'firebase/firestore';
+import type {
+  DocumentData,
+  DocumentReference,
+  QueryConstraint,
+  QueryDocumentSnapshot,
+  Transaction,
+  UpdateData,
+} from 'firebase/firestore';
+
+import type {Annotation, AnnotationOrder, AnnotationType, HighlightColor, VerseId} from '@bible-center/core';
 
 import {
   collection,
@@ -12,7 +20,9 @@ import {
   startAfter,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
+
 import {db} from './index';
 import {fetchFromServer} from './serverQuery';
 import {addToCount, readUserRecord, takeFromCount} from './userRecord';
@@ -52,9 +62,17 @@ function annotationsOf(uid: string) {
 }
 
 function toAnnotation(document: QueryDocumentSnapshot): Annotation {
-  const {type, chapterId, startVerse, endVerse, text} = document.data() as NewAnnotation;
+  const {type, chapterId, startVerse, endVerse, text, color} = document.data() as NewAnnotation;
 
-  return {id: document.id, type, chapterId, startVerse, endVerse, ...(text === undefined ? {} : {text})};
+  return {
+    id: document.id,
+    type,
+    chapterId,
+    startVerse,
+    endVerse,
+    ...(text === undefined ? {} : {text}),
+    ...(color === undefined ? {} : {color}),
+  };
 }
 
 export async function listChapterAnnotations(uid: string, chapterId: string): Promise<Annotation[]> {
@@ -82,8 +100,15 @@ export async function listAnnotationPage(
   return {annotations: page.map(toAnnotation), next: documents.length > pageSize ? (page.at(-1) ?? null) : null};
 }
 
-/** Rejects with `WriteLimitError` once the user has as many as `WRITE_LIMITS` allows. */
-export async function addAnnotation(uid: string, annotation: NewAnnotation): Promise<void> {
+/**
+ * Adds an annotation, counting it on the user's record, in one transaction with any `alongside` writes.
+ * Rejects with `WriteLimitError` once the user has as many as `WRITE_LIMITS` allows, writing nothing.
+ */
+export async function addAnnotation(
+  uid: string,
+  annotation: NewAnnotation,
+  alongside: (transaction: Transaction) => void = () => {},
+): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const record = await readUserRecord(transaction, uid);
 
@@ -93,11 +118,61 @@ export async function addAnnotation(uid: string, annotation: NewAnnotation): Pro
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    alongside(transaction);
   });
 }
 
 export async function updateNoteText(uid: string, annotationId: string, text: string): Promise<void> {
   await updateDoc(doc(annotationsOf(uid), annotationId), {text, updatedAt: serverTimestamp()});
+}
+
+/** An existing highlight's new verses and color. */
+export interface HighlightUpdate {
+  id: string;
+  startVerse: VerseId;
+  endVerse: VerseId;
+  color: HighlightColor;
+}
+
+/** The writes that change a chapter's highlights; see `paintHighlights` in `@bible-center/core`. */
+export interface HighlightWrites {
+  updates: HighlightUpdate[];
+  creates: NewAnnotation[];
+  removes: string[];
+}
+
+/**
+ * Each new piece and each removal changes the count, which the rules accept once per write, so those go one after
+ * another; updates leave it alone. The last new piece is saved in one write with every update, so a split, which
+ * trims a highlight and adds the part after it, happens whole or not at all. Any other new pieces go first: should one
+ * fail, as when the list is full, nothing has been trimmed yet, and what was saved only repeats verses that were
+ * already highlighted. Removals go last.
+ */
+export async function writeHighlights(uid: string, {updates, creates, removes}: HighlightWrites): Promise<void> {
+  /** Hands each update to a transaction or a batch. */
+  const updateEach = (update: (reference: DocumentReference, data: UpdateData<DocumentData>) => void) => {
+    for (const {id, startVerse, endVerse, color} of updates) {
+      update(doc(annotationsOf(uid), id), {startVerse, endVerse, color, updatedAt: serverTimestamp()});
+    }
+  };
+  const last = creates.at(-1);
+
+  for (const annotation of creates.slice(0, -1)) {
+    await addAnnotation(uid, annotation);
+  }
+
+  if (last) {
+    await addAnnotation(uid, last, (transaction) =>
+      updateEach((reference, data) => transaction.update(reference, data)),
+    );
+  } else if (updates.length > 0) {
+    const batch = writeBatch(db);
+
+    updateEach((reference, data) => batch.update(reference, data));
+    await batch.commit();
+  }
+
+  await removeAnnotations(uid, removes);
 }
 
 export async function removeAnnotation(uid: string, annotationId: string): Promise<void> {

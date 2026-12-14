@@ -1,11 +1,11 @@
 import {defineConfig} from 'vite-plus';
 
-// Security rules and Cloud Functions tests run in Node against the Auth and Firestore emulators
+// Security rules, Cloud Functions and migration tests run in Node against the Auth and Firestore emulators
 // (see `npm run test:emulator`).
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['tests/rules/**/*.spec.ts', 'tests/functions/**/*.spec.ts'],
+    include: ['tests/rules/**/*.spec.ts', 'tests/functions/**/*.spec.ts', 'tests/migrations/**/*.spec.ts'],
     // Suites share one emulator database and clear it between tests.
     fileParallelism: false,
     // The Admin SDK in apps/functions finds the emulators and project from these, as it would when deployed.

@@ -11,8 +11,8 @@ async function openChapter(page: Page, path: string) {
   await expect(page.locator('#v1')).toBeVisible();
 }
 
-/** Selects verses in the open chapter, then highlights or bookmarks them. */
-async function mark(page: Page, verses: number[], action: 'Highlight' | 'Bookmark') {
+/** Selects verses in the open chapter, then highlights them in a color or bookmarks them. */
+async function mark(page: Page, verses: number[], action: 'Highlight yellow' | 'Highlight green' | 'Bookmark') {
   for (const verse of verses) {
     await page.locator(`#v${verse}`).click();
   }
@@ -63,7 +63,7 @@ test('it lists highlights, bookmarks and notes, filtered and ordered, in the sel
   await openChapter(page, '/read/psalms/23');
   await mark(page, [1], 'Bookmark');
   await openChapter(page, '/read/john/1');
-  await mark(page, [1, 3], 'Highlight');
+  await mark(page, [1, 3], 'Highlight green');
 
   await openMyVerses(page);
 
@@ -71,6 +71,7 @@ test('it lists highlights, bookmarks and notes, filtered and ordered, in the sel
   await expect(page.getByRole('article').filter({hasText: 'John 1:1–3'}).locator('mark')).toContainText(
     'Through Him all things were made',
   );
+  await expect(page.getByRole('article').filter({hasText: 'John 1:1–3'})).toContainText('Green highlight');
   await expect(page.getByText('A thought on creation.')).toBeVisible();
 
   await page.getByLabel('Order').selectOption('bible');
@@ -99,7 +100,7 @@ test('removing asks first, then takes it off the list and out of the reader', as
   await signInAsNewUser(page);
   await openChapter(page, '/read/psalms/23');
   await mark(page, [1], 'Bookmark');
-  await mark(page, [2], 'Highlight');
+  await mark(page, [2], 'Highlight yellow');
 
   await openMyVerses(page);
   await expect(references(page)).toHaveText(['Psalm 23:2', 'Psalm 23:1']);
@@ -171,7 +172,7 @@ test.describe('on a phone', () => {
   test('it opens from the menu, and the page does not scroll sideways', async ({page}) => {
     await signInAsNewUser(page);
     await openChapter(page, '/read/john/1');
-    await mark(page, [1, 2], 'Highlight');
+    await mark(page, [1, 2], 'Highlight yellow');
 
     await page.getByRole('button', {name: 'Open menu'}).click();
     await page.getByRole('link', {name: 'My verses'}).click();

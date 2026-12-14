@@ -47,7 +47,7 @@ test('someone deletes their account from the account menu, after typing delete',
   // Something of theirs to delete.
   await page.goto('/read/john/3');
   await page.getByText('For God so loved the world').click();
-  await page.getByRole('button', {name: 'Highlight', exact: true}).click();
+  await page.getByRole('button', {name: 'Highlight yellow'}).click();
   await expect(page.locator('#v16 mark')).toBeVisible();
 
   await page.getByRole('button', {name: 'Account menu'}).click();

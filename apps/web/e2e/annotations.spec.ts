@@ -38,7 +38,7 @@ test('a verse range can be highlighted, survives a reload, and can be removed', 
   await page.getByText(VERSE_3).click();
   await expect(page.getByText('John 1:1–3 selected.')).toBeVisible();
 
-  await page.getByRole('button', {name: 'Highlight', exact: true}).click();
+  await page.getByRole('button', {name: 'Highlight yellow'}).click();
 
   await expect(page.locator('#v1 mark')).toBeVisible();
   await expect(page.locator('#v2 mark')).toBeVisible();
@@ -48,14 +48,42 @@ test('a verse range can be highlighted, survives a reload, and can be removed', 
   await page.reload();
   await expect(page.locator('#v2 mark')).toBeVisible();
 
-  // Selecting any part of it offers to remove the highlight.
-  await page.getByText(VERSE_2).click();
-  await page.getByRole('button', {name: 'Remove highlight'}).click();
+  // Selecting all of it shows its color, and choosing that color again removes it.
+  await page.getByText(VERSE_1).click();
+  await page.getByText(VERSE_3).click();
+  await expect(
+    page.getByText(
+      'John 1:1–3 is highlighted yellow. Choose another color to change it, or yellow again to remove it.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Highlight yellow'})).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', {name: 'Highlight yellow'}).click();
 
   await expect(page.locator('mark')).toHaveCount(0);
 });
 
-test('removing a highlight across two others removes both', async ({page}) => {
+test('clearing one verse of a highlighted range keeps the verses either side', async ({page}) => {
+  await openChapterAsNewUser(page);
+
+  await page.getByText(VERSE_1).click();
+  await page.getByText(VERSE_3).click();
+  await page.getByRole('button', {name: 'Highlight yellow'}).click();
+  await expect(page.locator('#v3 mark')).toBeVisible();
+
+  await page.getByText(VERSE_2).click();
+  await expect(page.getByText('John 1:2 is highlighted yellow.', {exact: false})).toBeVisible();
+  await page.getByRole('button', {name: 'Highlight yellow'}).click();
+  await expect(page.getByRole('group', {name: 'Highlight color'})).toHaveCount(0);
+
+  for (const check of [() => Promise.resolve(), () => page.reload()]) {
+    await check();
+    await expect(page.locator('#v1 mark')).toBeVisible();
+    await expect(page.locator('#v2 mark')).toHaveCount(0);
+    await expect(page.locator('#v3 mark')).toBeVisible();
+  }
+});
+
+test('highlighting across two highlights joins them, and clearing it removes them all', async ({page}) => {
   await openChapterAsNewUser(page);
 
   for (const [verse, id] of [
@@ -65,21 +93,74 @@ test('removing a highlight across two others removes both', async ({page}) => {
     // Starting from a fresh page each time keeps the last highlight's verse from being selected.
     await page.reload();
     await page.getByText(verse).click();
-    await page.getByRole('button', {name: 'Highlight', exact: true}).click();
+    await page.getByRole('button', {name: 'Highlight yellow'}).click();
     await expect(page.locator(`${id} mark`)).toBeVisible();
   }
 
   await page.reload();
   await page.getByText(VERSE_1).click();
   await page.getByText(VERSE_3).click();
-  await expect(page.getByText('John 1:1–3 selected.')).toBeVisible();
-  // Each removal lowers the count on the user's record, so they must not be sent at the same moment.
-  await page.getByRole('button', {name: 'Remove highlight'}).click();
+  await expect(page.getByText('John 1:1–3 is partly highlighted', {exact: false})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Highlight yellow'})).toHaveAttribute('aria-pressed', 'false');
+  // Joining them removes one, and each removal lowers the count on the user's record, one write at a time.
+  await page.getByRole('button', {name: 'Highlight yellow'}).click();
+  await expect(page.locator('#v2 mark')).toBeVisible();
+
+  await page.reload();
+  await page.getByText(VERSE_1).click();
+  await page.getByText(VERSE_3).click();
+  await page.getByRole('button', {name: 'Highlight yellow'}).click();
 
   await expect(page.locator('mark')).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(VERSE_1)).toBeVisible();
   await expect(page.locator('mark')).toHaveCount(0);
+});
+
+test('a linked verse stays outlined until the reader picks verses, and deselecting leaves none', async ({page}) => {
+  await page.goto('/read/john/1#v3');
+  await expect(page.locator('#v3')).toHaveCSS('outline-style', 'solid');
+
+  await page.getByText(VERSE_3).click();
+  await expect(page).toHaveURL(/\/read\/john\/1$/);
+  await expect(page.getByText('John 1:3 selected.')).toBeVisible();
+
+  await page.getByText(VERSE_3).click();
+  await expect(page.getByText('John 1:3 selected.')).toHaveCount(0);
+  await expect(page.locator('#v3')).toHaveCSS('outline-style', 'none');
+
+  // Picking another verse moves the outline off the linked one too.
+  await page.goto('/read/john/1#v3');
+  await page.getByText(VERSE_1).click();
+  await expect(page).toHaveURL(/\/read\/john\/1$/);
+  await expect(page.locator('#v3')).toHaveCSS('outline-style', 'none');
+  await expect(page.locator('#v1')).toHaveCSS('outline-style', 'solid');
+});
+
+test('a highlight can be any of five colors, and changed to another', async ({page}) => {
+  await openChapterAsNewUser(page);
+
+  await page.getByText(VERSE_1).click();
+  await expect(page.getByRole('group', {name: 'Highlight color'}).getByRole('button')).toHaveCount(5);
+  await page.getByRole('button', {name: 'Highlight green'}).click();
+  await expect(page.locator('#v1 mark')).toBeVisible();
+
+  await page.reload();
+  await page.getByText(VERSE_1).click();
+  await expect(page.getByText('John 1:1 is highlighted green.', {exact: false})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Highlight green'})).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', {name: 'Highlight purple'})).toHaveAttribute('aria-pressed', 'false');
+
+  // Another color changes it in place, rather than removing it. The tools close once it is saved.
+  await page.getByRole('button', {name: 'Highlight purple'}).click();
+  await expect(page.getByRole('group', {name: 'Highlight color'})).toHaveCount(0);
+  await expect(page.locator('#v1 mark')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.reload();
+  await page.getByText(VERSE_1).click();
+  await expect(page.getByText('John 1:1 is highlighted purple.', {exact: false})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Highlight purple'})).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a range selected backwards works too', async ({page}) => {
@@ -143,7 +224,7 @@ test('annotations appear in every translation', async ({page}) => {
   await openChapterAsNewUser(page);
 
   await page.getByText(VERSE_2).click();
-  await page.getByRole('button', {name: 'Highlight', exact: true}).click();
+  await page.getByRole('button', {name: 'Highlight yellow'}).click();
   await expect(page.locator('#v2 mark')).toBeVisible();
 
   await page.getByLabel('Translation').selectOption('kjv');
@@ -167,7 +248,7 @@ test("one user never sees another user's annotations", async ({browser}) => {
 
   await openChapterAsNewUser(first);
   await first.getByText(VERSE_1).click();
-  await first.getByRole('button', {name: 'Highlight', exact: true}).click();
+  await first.getByRole('button', {name: 'Highlight yellow'}).click();
   await expect(first.locator('#v1 mark')).toBeVisible();
   await firstContext.close();
 
@@ -221,7 +302,7 @@ test.describe('on a phone', () => {
 
     await page.getByText(VERSE_1).click();
     await page.getByText(VERSE_2).click();
-    await page.getByRole('button', {name: 'Highlight', exact: true}).click();
+    await page.getByRole('button', {name: 'Highlight yellow'}).click();
 
     await expect(page.locator('#v2 mark')).toBeVisible();
 

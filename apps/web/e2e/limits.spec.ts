@@ -51,7 +51,7 @@ test('a full account is told to remove annotations before adding more', async ({
   await signInWithRecord(page, {annotationCount: 5000});
   await page.goto('/read/john/3');
   await page.getByText('For God so loved the world').click();
-  await page.getByRole('button', {name: 'Highlight', exact: true}).click();
+  await page.getByRole('button', {name: 'Highlight yellow'}).click();
 
   await expect(page.getByRole('alert')).toHaveText(
     'You have 5,000 highlights, bookmarks and notes, the most one account can keep. Remove some in My verses to add more.',

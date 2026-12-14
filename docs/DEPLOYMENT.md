@@ -187,6 +187,21 @@ node scripts/reset-two-step.ts --project vs-bible-center-prod --email person@exa
 
 Use `vs-bible-center-dev` for a staging account. It turns two-step sign-in off and signs the account out everywhere. They sign in with their password or Google account, and set it up again from the Review or People page.
 
+## Data Migrations
+
+Some releases change how existing data is stored, and come with a script that updates it. Run it with your Google Cloud login (`gcloud auth application-default login`), on staging first, after the release that needs it. Each one only changes what is still in the old form, so it is safe to run again, and a dry run says how much it would change.
+
+| Script | After the release that | Does |
+| --- | --- | --- |
+| `scripts/migrate-highlight-colors.ts` | Added highlight colors | Makes each highlight saved before colors yellow; see [Highlights From Before Colors](../ARCHITECTURE.md#highlights-from-before-colors) |
+
+```sh
+node scripts/migrate-highlight-colors.ts --project vs-bible-center-dev           # dry run: counts what it would change
+node scripts/migrate-highlight-colors.ts --project vs-bible-center-dev --write   # changes it
+```
+
+Then the same with `vs-bible-center-prod`.
+
 ## App Check Setup
 
 In each project:

@@ -177,10 +177,11 @@ service cloud.firestore {
         && get(myUserRecord()).data.get('createdAt', request.time) <= request.time - duration.value(7, 'd');
     }
 
-    // Keep in sync with Annotation and NOTE_MAX_LENGTH in packages/core/src/annotations.ts.
+    // Keep in sync with Annotation, HIGHLIGHT_COLORS and NOTE_MAX_LENGTH in packages/core/src/annotations.ts.
     // A span stays within one chapter, whose id begins both of its verse ids.
     function isValidAnnotation(data) {
-      return data.keys().hasOnly(['type', 'chapterId', 'startVerse', 'endVerse', 'text', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['type', 'chapterId', 'startVerse', 'endVerse', 'text', 'color', 'createdAt',
+          'updatedAt'])
         && data.keys().hasAll(['type', 'chapterId', 'startVerse', 'endVerse', 'createdAt', 'updatedAt'])
         && data.type in ['highlight', 'bookmark', 'note']
         && data.chapterId is string
@@ -195,7 +196,10 @@ service cloud.firestore {
         && data.updatedAt == request.time
         && (data.type == 'note'
           ? data.text is string && data.text.trim().size() > 0 && data.text.size() <= 2000
-          : !('text' in data));
+          : !('text' in data))
+        && (data.type == 'highlight'
+          ? data.get('color', '') in ['yellow', 'green', 'blue', 'orange', 'purple']
+          : !('color' in data));
     }
 
     // Accounts an admin blocked, keyed by account id. Only the blockAccount function writes them, since blocking by
@@ -229,11 +233,15 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && addsToCount('annotationCount', 5000);
 
-        // Only a note's words can change. Moving or retyping an annotation means replacing it.
+        // A note's words can change, and a highlight's color and verses, within its chapter, since clearing or
+        // recoloring part of one trims or splits it. Anything else means replacing the annotation.
         allow update: if isWritingOwner(uid)
-          && resource.data.type == 'note'
           && isValidAnnotation(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt']);
+          && (resource.data.type == 'note'
+            ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
+            : resource.data.type == 'highlight'
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['color', 'startVerse', 'endVerse', 'updatedAt']));
       }
 
       // The verses someone is memorizing, keyed like a topic's verses. Keep in sync with MemoryVerse and

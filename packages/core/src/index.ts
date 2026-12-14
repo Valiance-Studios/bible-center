@@ -1,5 +1,13 @@
 export type {BlockAccountRequest, BlockAccountResult, BlockedAccountRecord} from './accounts';
-export type {Annotation, AnnotationOrder, AnnotationType, VerseSpan} from './annotations';
+export type {
+  Annotation,
+  AnnotationOrder,
+  AnnotationType,
+  HighlightColor,
+  HighlightPiece,
+  HighlightPlan,
+  VerseSpan,
+} from './annotations';
 export type {DailyVerse, DailyVerseList} from './dailyVerses';
 export type {BibleBook, ChapterRef, ChapterText, SearchableVerse, Verse} from './bibleBooks';
 export type {BibleSection} from './bibleSections';
@@ -23,7 +31,21 @@ export type {
 } from './words';
 
 export {TEMPORARY_EMAIL_ERROR} from './accounts';
-export {chapterIdOf, NOTE_MAX_LENGTH, selectVerse, spanContains, spanOf, spansOverlap, verseIdIn} from './annotations';
+export {
+  chapterIdOf,
+  DEFAULT_HIGHLIGHT_COLOR,
+  HIGHLIGHT_COLORS,
+  highlightColorOf,
+  isHighlightColor,
+  NOTE_MAX_LENGTH,
+  paintHighlights,
+  selectionHighlightColor,
+  selectVerse,
+  spanContains,
+  spanOf,
+  spansOverlap,
+  verseIdIn,
+} from './annotations';
 export {automaticDailyVerse, DAILY_VERSE_COUNT, dateKeyOf, dayOfLeapYear, isDateKey} from './dailyVerses';
 export {BIBLE_BOOKS, chapterTitle, isOldTestament, nextChapter, parseChapterRef, previousChapter} from './bibleBooks';
 export {BIBLE_SECTIONS} from './bibleSections';
