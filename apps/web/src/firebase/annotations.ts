@@ -1,5 +1,13 @@
+import type {
+  DocumentData,
+  DocumentReference,
+  QueryConstraint,
+  QueryDocumentSnapshot,
+  Transaction,
+  UpdateData,
+} from 'firebase/firestore';
+
 import type {Annotation, AnnotationOrder, AnnotationType, HighlightColor, VerseId} from '@bible-center/core';
-import type {QueryConstraint, QueryDocumentSnapshot} from 'firebase/firestore';
 
 import {
   collection,
@@ -14,6 +22,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+
 import {db} from './index';
 import {fetchFromServer} from './serverQuery';
 import {addToCount, readUserRecord, takeFromCount} from './userRecord';
@@ -91,8 +100,15 @@ export async function listAnnotationPage(
   return {annotations: page.map(toAnnotation), next: documents.length > pageSize ? (page.at(-1) ?? null) : null};
 }
 
-/** Rejects with `WriteLimitError` once the user has as many as `WRITE_LIMITS` allows. */
-export async function addAnnotation(uid: string, annotation: NewAnnotation): Promise<void> {
+/**
+ * Adds an annotation, counting it on the user's record, in one transaction with any `alongside` writes.
+ * Rejects with `WriteLimitError` once the user has as many as `WRITE_LIMITS` allows, writing nothing.
+ */
+export async function addAnnotation(
+  uid: string,
+  annotation: NewAnnotation,
+  alongside: (transaction: Transaction) => void = () => {},
+): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const record = await readUserRecord(transaction, uid);
 
@@ -102,6 +118,7 @@ export async function addAnnotation(uid: string, annotation: NewAnnotation): Pro
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    alongside(transaction);
   });
 }
 
@@ -125,22 +142,33 @@ export interface HighlightWrites {
 }
 
 /**
- * Updates leave the count alone, so they go together in one write. Each new piece and each removal changes the
- * count, which the rules accept once per write, so those go one after another. New pieces go first: when the list
- * is full, the change stops before anything is trimmed away.
+ * Each new piece and each removal changes the count, which the rules accept once per write, so those go one after
+ * another; updates leave it alone. The last new piece is saved in one write with every update, so a split, which
+ * trims a highlight and adds the part after it, happens whole or not at all. Any other new pieces go first: should one
+ * fail, as when the list is full, nothing has been trimmed yet, and what was saved only repeats verses that were
+ * already highlighted. Removals go last.
  */
 export async function writeHighlights(uid: string, {updates, creates, removes}: HighlightWrites): Promise<void> {
-  for (const annotation of creates) {
+  /** Hands each update to a transaction or a batch. */
+  const updateEach = (update: (reference: DocumentReference, data: UpdateData<DocumentData>) => void) => {
+    for (const {id, startVerse, endVerse, color} of updates) {
+      update(doc(annotationsOf(uid), id), {startVerse, endVerse, color, updatedAt: serverTimestamp()});
+    }
+  };
+  const last = creates.at(-1);
+
+  for (const annotation of creates.slice(0, -1)) {
     await addAnnotation(uid, annotation);
   }
 
-  if (updates.length > 0) {
+  if (last) {
+    await addAnnotation(uid, last, (transaction) =>
+      updateEach((reference, data) => transaction.update(reference, data)),
+    );
+  } else if (updates.length > 0) {
     const batch = writeBatch(db);
 
-    for (const {id, startVerse, endVerse, color} of updates) {
-      batch.update(doc(annotationsOf(uid), id), {startVerse, endVerse, color, updatedAt: serverTimestamp()});
-    }
-
+    updateEach((reference, data) => batch.update(reference, data));
     await batch.commit();
   }
 
