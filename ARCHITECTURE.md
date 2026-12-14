@@ -12,8 +12,8 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Security: Firestore rules and indexes, App Check, two-step sign-in for staff, refusing temporary emails, write limits | Built and released; see [Security](#security) |
 | Environments: staging (`vs-bible-center-dev`) and production (`vs-bible-center-prod`, at `vs-bible-center.web.app`), CI in `.github/workflows/ci.yml` | Live. Production was first released November 16, 2026. Merging to `main` releases to both, automatically since #39; see [Releasing](#releasing) |
 | Design mockups for V1 | Approved |
-| Highlight colors | Built on `feature/highlight-colors`. Run the migration on both projects once it releases; see [Highlights From Before Colors](#highlights-from-before-colors) |
-| Bookmark collections | Next. Mockups approved |
+| Highlight colors | Released (#46). Run the migration on both projects if not done yet; see [Highlights From Before Colors](#highlights-from-before-colors) |
+| Bookmark collections | Built on `feature/bookmark-collections` (#47). Needs console work in both projects before it merges, and its migration after; see [Bookmark Collections](#bookmark-collections) |
 | Boards | After bookmark collections: design and mockups first |
 | AI topic suggestions | After boards |
 | ESV | After AI suggestions, once Crossway approves the API key |
@@ -32,8 +32,8 @@ Last updated November 16, 2026.
 
 V1 is complete. Build what comes after it one branch at a time, from `main` or from the latest unmerged branch, in this order:
 
-1. **Highlight colors:** built. After it releases, run `scripts/migrate-highlight-colors.ts` on staging and then production; see [Highlights From Before Colors](#highlights-from-before-colors).
-2. **Bookmark collections:** the mockups are approved (`ReaderBookmarkCollections`, `MyVersesCollections` and their phone versions). Bookmarks go into named collections, a verse can be in several, and a new user's first bookmark goes into one named "Bookmarks". The bookmark popover lists every collection with none checked. Deleting a collection deletes its bookmarks through a new callable `deleteCollection` function, which needs its own service accounts and the deploy accounts' Cloud Functions Admin role in both projects first. Existing bookmarks move into "Bookmarks" with a migration script.
+1. **Highlight colors:** released. Run `scripts/migrate-highlight-colors.ts` on staging and then production if it has not run yet; see [Highlights From Before Colors](#highlights-from-before-colors).
+2. **Bookmark collections:** built. Before it merges, create the `sa-bc-delete-collection-*` service accounts and swap the deploy accounts' role for Cloud Functions Admin in both projects; after it releases, check `deleteCollection` is public and run `scripts/migrate-bookmark-collections.ts` on staging and then production. See [Bookmark Collections](#bookmark-collections).
 3. **Boards;** see [Scope](#scope). They have no design or mockups yet, so those come first.
 4. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
 5. **ESV:** once Crossway approves the key; see [ESV Rules](#esv-rules).
@@ -47,7 +47,7 @@ Waiting on the owner:
 - Crossway's decision on the ESV API key. Once approved, the owner adds the key to Secret Manager and shares the secret's name.
 - Choose whether to keep the KJV source, the Pure Cambridge Edition from OpenBible, or swap to one with a clearer license statement. Review the UK Crown patent before a wider launch; see [Translations](#translations).
 - Switch reCAPTCHA for email and password from audit to enforce in each project, once a week of its scores looks right (production started November 16, 2026); see [Identity Platform](docs/DEPLOYMENT.md#identity-platform).
-- Before the release that adds the first new callable function, swap the deploy accounts' Cloud Functions Developer role for Cloud Functions Admin; see [How GitHub Signs In](docs/DEPLOYMENT.md#how-github-signs-in).
+- Before bookmark collections merge, since they add the first new callable function (`deleteCollection`), swap the deploy accounts' Cloud Functions Developer role for Cloud Functions Admin, and create the `sa-bc-delete-collection-dev` and `-prod` service accounts; see [How GitHub Signs In](docs/DEPLOYMENT.md#how-github-signs-in) and [Cloud Functions](docs/DEPLOYMENT.md#cloud-functions).
 - Try the password reset email on the hosted site. Registering by email, with its confirmation email, works there; password reset has only run against the emulators.
 
 To do when reached:
@@ -143,7 +143,7 @@ Bible Center is a free, public, one-stop Bible resource. The [README](README.md)
 
 ## System Overview
 
-Public-domain Bible text and OpenBible data are static files, so reading costs almost nothing and needs no backend. Firestore holds only what users create. Cloud Functions exist only for what a browser cannot be trusted with: private API keys, spending limits, and acting on other people's accounts, such as blocking one.
+Public-domain Bible text and OpenBible data are static files, so reading costs almost nothing and needs no backend. Firestore holds only what users create. Cloud Functions exist only for what a browser cannot be trusted with: private API keys, spending limits, acting on other people's accounts, such as blocking one, and changes the security rules cannot check in one write, such as deleting a bookmark collection with all its bookmarks.
 
 ```mermaid
 flowchart LR
@@ -152,9 +152,9 @@ flowchart LR
   subgraph firebase["Firebase project: vs-bible-center-dev (staging) or vs-bible-center-prod (production)"]
     hosting["Hosting<br/>app and static data"]
     auth["Authentication<br/>Google, email/password"]
-    firestore[("Firestore<br/>roles, blocked accounts, annotations,<br/>votes, reports, daily verses, memory lists, AI cache")]
+    firestore[("Firestore<br/>roles, blocked accounts, annotations, collections,<br/>votes, reports, daily verses, memory lists, AI cache")]
     appcheck["App Check<br/>reCAPTCHA Enterprise"]
-    functions["Cloud Functions<br/>apps/functions: blockAccount,<br/>deleteAccount, checkSignUpEmail"]
+    functions["Cloud Functions<br/>apps/functions: blockAccount, deleteAccount,<br/>deleteCollection, checkSignUpEmail"]
     secrets["Secret Manager<br/>(planned)"]
   end
 
@@ -274,12 +274,14 @@ Indexing takes about 300 ms on a laptop and happens once per translation, and mo
 
 ## Annotations
 
-Signed-in users can highlight, bookmark and add notes to a verse or a range of verses within a chapter. Annotations store verse ids rather than text, so they appear in every translation and copy no scripture into Firestore.
+Signed-in users can highlight, bookmark and add notes to a verse or a range of verses within a chapter, and keep bookmarks in named collections. Annotations store verse ids rather than text, so they appear in every translation and copy no scripture into Firestore.
 
 ```mermaid
 erDiagram
   USER ||--o| USER_RECORD : "users/{uid}"
   USER ||--o{ ANNOTATION : "users/{uid}/annotations/{id}"
+  USER ||--o{ COLLECTION : "users/{uid}/collections/{id}"
+  COLLECTION ||--o{ ANNOTATION : "bookmarks, by collectionId"
   USER_RECORD {
     string translationId "optional"
     timestamp createdAt "first sign-in, set once by the server"
@@ -287,6 +289,8 @@ erDiagram
     string annotationChange "the last one deleted"
     int memoryVerseCount
     string memoryVerseChange
+    int collectionCount
+    string collectionChange
     timestamp lastReportAt "for the cooldown"
     timestamp lastTopicAt
   }
@@ -297,6 +301,12 @@ erDiagram
     string endVerse "bbcccvvv"
     string text "notes only, up to 2000 characters"
     string color "highlights only: yellow, green, blue, orange or purple"
+    string collectionId "bookmarks only"
+    timestamp createdAt
+    timestamp updatedAt
+  }
+  COLLECTION {
+    string name "up to 50 characters; the default one's id is default"
     timestamp createdAt
     timestamp updatedAt
   }
@@ -317,12 +327,12 @@ stateDiagram-v2
 - **Selecting:** `selectVerse` in `packages/core/src/annotations.ts` implements this state diagram, for taps and for the verse number buttons, which are how keyboards reach it. Dragging across words to copy them does not select a verse. Anyone can select a verse, to see its [original words](#original-languages); only signed-in users with a verified email get the annotation tools. `ReaderPage` holds the selection, so the word panel beside the text can follow it. A link to a verse (`#v3`) outlines it until the reader selects a verse; that first tap drops the hash from the URL, so deselecting leaves no outline.
 - **Reading a chapter:** `useChapterAnnotations` queries by `chapterId`, the first five digits of a verse id. A range cannot cross chapters, since the reader shows one at a time.
 - **Highlighting** works like a highlighter pen: only the selected verses change. The tools show a swatch for each of `HIGHLIGHT_COLORS`. When every selected verse is highlighted in one color (`selectionHighlightColor`), that swatch shows as chosen, and choosing it again clears those verses; any other color paints them. `paintHighlights` turns that into writes: a highlight reaching past the selection keeps its other verses, so clearing the middle of one trims it and adds a document for the part after, and pieces of one color that end up side by side, including a highlight just beside the selection, join into one. It reuses the existing documents where it can, so a split is the only change that adds to the [count](#write-limits). `writeHighlights` saves the last new piece in one transaction with every trim and recolor, so a split happens whole or not at all. Any other new pieces go first, one transaction each, since the rules accept one change to the count per write, and removals go last. So a change that stops partway, as when the list is full, has trimmed nothing, and at most leaves a piece repeating verses that were already highlighted.
-- **Bookmarking:** if a selection overlaps any bookmark, the action removes every one it touches, even if it extends beyond the selection. Otherwise it adds one. Selecting over a note opens that note for editing.
+- **Bookmarking** saves the selection to one or more [collections](#bookmark-collections) through a popover, or a sheet on phones. Selecting over a note opens that note for editing.
 - **Colors** are stored by name, and the `--bc-highlight-*` tokens in `styles/main.scss` give each a light and a dark shade, so the theme can change them without touching data. `HighlightMark` draws them in the reader and on My verses, which names a highlight's color, such as "Green highlight", so color is never the only sign of it.
 - **Rules:** `firestore.rules` limits access to the owner, with a verified email. It also validates every field, requires server timestamps, keeps both ends of a range in the chapter, and only lets a note's text change. `tests/rules/users.spec.ts` covers this.
 - **Loading:** actions stay disabled until a chapter's annotations load, since they cannot know what is already marked, and could add a duplicate instead of removing. Offline, the Firestore SDK answers queries from its empty cache instead of failing, so `listChapterAnnotations` treats a cached answer as a failure and retries with backoff. That way an outage shows an error rather than looking like having no annotations.
-- **My verses:** `useAnnotationPages` reads 20 annotations at a time through `listAnnotationPage`, with Firestore doing the filtering and ordering, and "Show more" continues from the last one. Recently added orders by `createdAt`, and Bible order by `startVerse` then `endVerse`, since verse ids sort canonically as strings. Each ordering, alone and after a type filter, needs a composite index in `firestore.indexes.json`. The emulators do not check indexes, so a query added without one passes every test and fails only on the hosted project. Each entry loads its chapter in the selected translation through the same `chapterQuery` the reader uses, so a chapter is fetched once however many entries it has. The filter and order live in the URL (`?show=note&order=bible`), so they survive a trip to the reader and back. Removing asks for confirmation first, since a removed note's words cannot be recovered.
-- **Keeping pages in step:** every annotation query key starts with `annotationQueryKeys.forUser`, and every change invalidates that prefix, so a change on either page refreshes the other's cached data.
+- **My verses:** `useAnnotationPages` reads 20 annotations at a time through `listAnnotationPage`, with Firestore doing the filtering and ordering, and "Show more" continues from the last one. Recently added orders by `createdAt`, and Bible order by `startVerse` then `endVerse`, since verse ids sort canonically as strings. Bookmarks are listed one collection at a time, filtered by `collectionId` alone, since only bookmarks have one. Each ordering, alone and after a type or collection filter, needs a composite index in `firestore.indexes.json`. The emulators do not check indexes, so a query added without one passes every test and fails only on the hosted project. Each entry loads its chapter in the selected translation through the same `chapterQuery` the reader uses, so a chapter is fetched once however many entries it has. The filter, collection and order live in the URL (`?show=bookmark&collection=<id>&order=bible`), so they survive a trip to the reader and back. Removing asks for confirmation first, since a removed note's words cannot be recovered.
+- **Keeping pages in step:** every annotation and collection query key starts with `annotationQueryKeys.forUser`, and every change invalidates that prefix, so a change on either page refreshes the other's cached data, including the collections' counts.
 
 ```mermaid
 flowchart LR
@@ -337,6 +347,53 @@ flowchart LR
 ```
 
 - **Limits:** a user can keep up to 5,000 annotations, counted on their `users/{uid}` record; see [Write Limits](#write-limits).
+
+### Bookmark Collections
+
+Every bookmark is in a collection, and a verse can be in several: each bookmark document is one range in one collection, so a verse in three collections is three documents, each counted toward the 5,000. A user's first bookmark goes into "Bookmarks", with the fixed id `default` (`DEFAULT_COLLECTION_ID`), which can be renamed and deleted like any other; if every collection is deleted, the next bookmark makes it again. A user keeps up to 100 collections, with names of up to 50 characters, counted as `collectionCount` on `users/{uid}`; see [Write Limits](#write-limits).
+
+- **The popover** (`BookmarkChoices`, in a Mantine `Popover`, or a bottom `Drawer` on phones) lists every collection with its bookmark count, which `listCollections` gets with a count query per collection. The collections whose bookmarks overlap the selection start checked (`collectionsHolding`), and nothing remembers the last one used. Save stays disabled until something is checked, and becomes "Remove bookmark" when a bookmarked selection has every box unchecked. `planBookmarkSave` turns the boxes into writes: a newly checked collection gets the selection, an unchecked one loses every bookmark overlapping it (even one reaching past the selection), and one left checked is not touched. "New collection" adds a checked name to the list, which is saved only with the bookmark.
+- **Saving** (`saveBookmarks`) adds to each collection one transaction at a time, then removes, since the rules accept one change to a count per write. `addBookmark` creates the collection in the same transaction when it does not exist yet, raising both counts in one write to the record (`addToCounts`); the rules check that a bookmark's `collectionId` names one of the user's collections after the write (`existsAfter`). Until the default collection exists, the reader offers it anyway (`needsDefaultCollection`), with a count of 0.
+- **My verses**, under Bookmarks, has a collection picker with counts (`CollectionPicker`), followed by Rename, a red trash button for Delete, and New collection; on phones those three are in a "⋯" menu. Rename and New edit the name in place. In All, a bookmark is labelled "Bookmark in <collection>", and its remove button reads "Remove from <collection>".
+- **Deleting a collection** asks first, saying how many bookmarks go with it (`DeleteCollectionDialog`), then calls the `deleteCollection` function. The app cannot do it, since it would lower `annotationCount` by more than one in a write, so the rules refuse every delete of a collection. The function checks App Check and that the caller can write (`requireWriter`: a verified email, not blocked), and reaches only `users/{caller}/collections`. It deletes the bookmarks in transactions of up to 499 with the lowered count, then the collection with its count, then sweeps once more for any bookmark added meanwhile, which the rules refuse once the collection is gone. Bookmarks go first, so a failure partway leaves the collection to delete again. It runs as `sa-bc-delete-collection-<env>`.
+
+```mermaid
+sequenceDiagram
+  actor Person
+  participant Page as MyVersesPage
+  participant Fn as deleteCollection
+  participant Firestore
+
+  Person->>Page: Delete, then confirm
+  Page->>Fn: Call with App Check and ID tokens
+  Fn->>Fn: requireWriter, parseDeleteCollectionRequest
+  Fn->>Firestore: Does users/uid/collections/id exist?
+  alt No
+    Fn-->>Page: not-found
+  else Yes
+    loop Until a batch comes back short
+      Fn->>Firestore: Transaction: delete up to 499 of its bookmarks, annotationCount - n
+    end
+    Fn->>Firestore: Transaction: delete the collection, and collectionCount - 1
+    Fn->>Firestore: Sweep again for bookmarks added meanwhile
+    Fn-->>Page: deletedBookmarks
+    Page->>Person: "Deleted Comfort and its 3 bookmarks."
+  end
+```
+
+`tests/rules/collections.spec.ts`, `tests/functions/deleteCollection.spec.ts` and `apps/web/e2e/bookmark-collections.spec.ts` cover this.
+
+**Bookmarks from before collections** have no `collectionId`. `collectionIdOf` reads them as in `default`, so the reader shows them in "Bookmarks" until they are migrated, but My verses lists a collection by query, so it shows them only after. `scripts/migrate-bookmark-collections.ts` makes each such user's default collection, counting it, and puts their bookmarks in it, through the Admin SDK; [DEPLOYMENT.md](docs/DEPLOYMENT.md#data-migrations) says how to run it. Like the highlight colors migration, it writes a bookmark only if it is unchanged since it was read, and is safe to run again. Once it has run on both projects, `collectionIdOf`'s fallback and `needsDefaultCollection`'s second case can go, in a later change.
+
+```mermaid
+flowchart LR
+  script["migrate-bookmark-collections.ts<br/>--project, --write"] --> users["users (listDocuments)"]
+  users --> query["annotations<br/>where type == bookmark"]
+  query --> check{"has collectionId?"}
+  check -- "yes" --> skip["leave it"]
+  check -- "no" --> collection["Transaction: create collections/default<br/>and collectionCount + 1, unless it exists"]
+  collection --> write["BulkWriter update collectionId: default<br/>if lastUpdateTime unchanged"]
+```
 
 ### Highlights From Before Colors
 
@@ -785,7 +842,7 @@ sequenceDiagram
 
 Anyone signed in can delete their account from the account menu or the phone menu, as the privacy policy at `/privacy` (`PrivacyPage`, linked from the footer, the phone menu, the account menu and the register screen) promises. `DeleteAccountDialog` lists what goes and what stays, and asks the person to type "delete". It calls the `deleteAccount` function, then signs out, and the home page says the account is gone.
 
-- **What goes:** `deleteAccount` in `apps/functions` takes away the account's upvotes with their counts and deletes its reports (shared with [blocking](#blocking) in `userContent.ts`), then deletes `users/{uid}` with its annotations and memory list, its `blockedUsers` entry, and its `roles` entry, then the account itself. The account goes last, so a failure partway leaves the person signed in to try again.
+- **What goes:** `deleteAccount` in `apps/functions` takes away the account's upvotes with their counts and deletes its reports (shared with [blocking](#blocking) in `userContent.ts`), then deletes `users/{uid}` with its annotations, bookmark collections and memory list, its `blockedUsers` entry, and its `roles` entry, then the account itself. The account goes last, so a failure partway leaves the person signed in to try again.
 - **What stays:** the verses it added and the topics it started, which others may have upvoted or added to, with `createdBy` removed (`unlinkAddedContent`), so nothing links them to the person.
 - **The role**, keyed by email, is removed only for a verified email (`requireSignedIn`), since anyone can register an unverified account with someone else's address.
 - **Service account:** it runs as `sa-bc-delete-account-dev`, the only one allowed to delete accounts; see [DEPLOYMENT.md](docs/DEPLOYMENT.md#cloud-functions).
@@ -802,7 +859,7 @@ sequenceDiagram
   Dialog->>Fn: Call with App Check and ID tokens
   Fn->>Firestore: Remove its votes and counts, delete its reports
   Fn->>Firestore: Unlink the verses and topics it added
-  Fn->>Firestore: Delete users/uid with its annotations and memory list, and its block record
+  Fn->>Firestore: Delete users/uid with its annotations, collections and memory list, and its block record
   opt Verified email
     Fn->>Firestore: Delete roles/email
   end
@@ -832,10 +889,11 @@ One account cannot flood reviewers or run up Firestore costs. The limits are in 
 | --- | --- | --- |
 | Annotations kept | 5,000 | `annotationCount` |
 | Memory list verses kept | 500 | `memoryVerseCount` |
+| Bookmark collections kept | 100 | `collectionCount` |
 | Time between reports | 1 minute | `lastReportAt` |
 | Time between starting topics | 10 minutes | `lastTopicAt` |
 
-- **Counts** work like upvotes: creating a counted document must raise its count by one in the same write, below the limit (`addsToCount`), and deleting one must lower it (`takesFromCount`). Lowering a count is only accepted when the document named in `annotationChange` or `memoryVerseChange` is deleted in that write, so nobody can lower their count to get past the limit. Raising it alone only hurts the person doing it. Records from before counts start at 0, so older documents are not counted until the person deletes some.
+- **Counts** work like upvotes: creating a counted document must raise its count by one in the same write, below the limit (`addsToCount`), and deleting one must lower it (`takesFromCount`). A write may raise two counts at once, as a first bookmark does with its collection. Only `deleteCollection` deletes collections, lowering both counts through the Admin SDK, since that can take away many bookmarks at once. Lowering a count is only accepted when the document named in `annotationChange` or `memoryVerseChange` is deleted in that write, so nobody can lower their count to get past the limit. Raising it alone only hurts the person doing it. Records from before counts start at 0, so older documents are not counted until the person deletes some.
 - **Cooldowns** stamp the server's time on the record in the same write as the report or topic (`stampsAfterCooldown`), and need the last stamp to be old enough. The stamp can only move to now, so it cannot be cleared or backdated.
 - **In the app**, `apps/web/src/firebase/userRecord.ts` makes these changes inside each write's transaction, and throws `WriteLimitError` before writing when a limit is reached. `removeAnnotations` removes several one after another, since the rules accept one count change per write and simultaneous ones would be refused rather than retried. The same applies to two tabs saving at once, which is rare enough to leave.
 - **Messages** follow the approved `Limits` mockup. `limitOf` tells a `WriteLimitError` from a failed connection: `ReportDialog` and `AddVerseDialog` say when the next report or topic can be sent (`formatTime`) and turn off their buttons, and the reader and `MemoryListBox` say the list is full and link to where to make room.
@@ -862,7 +920,7 @@ sequenceDiagram
   end
 ```
 
-`tests/rules/users.spec.ts`, `memoryVerses.spec.ts` and `topics.spec.ts` try each way around the limits.
+`tests/rules/users.spec.ts`, `memoryVerses.spec.ts`, `collections.spec.ts` and `topics.spec.ts` try each way around the limits.
 
 ### What Is Public
 
@@ -925,7 +983,7 @@ Before finishing a change, check whether it touches a source below, and update t
 | [System Overview](#system-overview) | `firebase.json`, `apps/web/src/firebase/`, `apps/functions/` | Partly built |
 | [Reading Flow](#reading-flow) | `apps/web/src/pages/ReaderPage.tsx`, `apps/web/src/bible/translations.ts`, `scripts/build-bible-data.ts` | Built, ESV planned |
 | [Search](#search) | `apps/web/src/pages/SearchPage.tsx`, `packages/core/src/references.ts`, `apps/web/src/bible/phraseSearch.ts`, `scripts/build-bible-data.ts` | Built |
-| [Annotations](#annotations), data model, selection and pages | `firestore.rules`, `packages/core/src/annotations.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/components/reader/ChapterVerses.tsx`, `apps/web/src/firebase/settings.ts`, `firestore.indexes.json`, `apps/web/src/components/annotationQueryKeys.ts`, `apps/web/src/components/myVerses/`, `apps/web/src/pages/MyVersesPage.tsx` | Built |
+| [Annotations](#annotations), data model, selection and pages | `firestore.rules`, `packages/core/src/annotations.ts`, `packages/core/src/collections.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/components/reader/ChapterVerses.tsx`, `apps/web/src/firebase/settings.ts`, `firestore.indexes.json`, `apps/web/src/components/annotationQueryKeys.ts`, `apps/web/src/components/myVerses/`, `apps/web/src/pages/MyVersesPage.tsx` | Built |
 | [Memorization](#memorization), flow and data model | `packages/core/src/memorize.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/components/memorize/`, `apps/web/src/pages/MemorizePage.tsx`, `apps/web/src/pages/MemorizePracticePage.tsx`, `firestore.rules` | Built |
 | [Verse of the Day](#verse-of-the-day), choosing and building the list | `packages/core/src/dailyVerses.ts`, `apps/web/src/firebase/dailyVerses.ts`, `apps/web/src/components/verseOfTheDay/`, `scripts/build-daily-verses.ts`, `firestore.rules` | Built |
 | [Topic Search](#topic-search) | `packages/core/src/topicScore.ts`, `packages/core/src/topics.ts`, `apps/web/src/pages/TopicPage.tsx`, `suggestVerses` | Built, AI suggestions planned |
@@ -937,6 +995,7 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Two-Step Sign-In](#two-step-sign-in) | `firestore.rules`, `apps/web/src/firebase/twoStep.ts`, `apps/web/src/components/account/TwoStepSetup.tsx`, `apps/web/src/components/RoleGate.tsx`, `apps/web/src/stores/auth.ts`, `apps/functions/src/checkSignUpEmail.ts` | Built |
 | [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
+| [Bookmark Collections](#bookmark-collections), deleting one and the migration | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `scripts/migrate-bookmark-collections.ts`, `scripts/bookmark-collections-migration.ts`, `firestore.rules` | Built |
 | [Highlights From Before Colors](#highlights-from-before-colors) | `scripts/migrate-highlight-colors.ts`, `scripts/highlight-colors-migration.ts`, `packages/core/src/annotations.ts`, `firestore.rules` | Built |
-| [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
+| [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
 | [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |

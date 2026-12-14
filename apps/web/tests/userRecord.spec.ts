@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vite-plus/test';
 import {WRITE_LIMITS} from '@bible-center/core';
 import {Timestamp} from 'firebase/firestore';
-import {addToCount, stampAfterCooldown, takeFromCount, WriteLimitError} from '@/firebase/userRecord';
+import {addToCount, addToCounts, stampAfterCooldown, takeFromCount, WriteLimitError} from '@/firebase/userRecord';
 
 vi.mock('@/firebase', () => ({db: {}}));
 vi.mock('firebase/firestore', () => ({
@@ -38,6 +38,23 @@ describe('counting', () => {
   it('refuses once the limit is reached, writing nothing', () => {
     expect(() =>
       addToCount(transaction as never, 'uid', {annotationCount: WRITE_LIMITS.annotations}, 'annotations'),
+    ).toThrow(WriteLimitError);
+    expect(transaction.set).not.toHaveBeenCalled();
+  });
+
+  it('counts a new collection and its first bookmark in one write to the record', () => {
+    addToCounts(transaction as never, 'uid', {annotationCount: 7}, ['collections', 'annotations']);
+
+    expect(transaction.set).toHaveBeenCalledOnce();
+    expect(transaction.set).toHaveBeenCalledWith('users/uid', {collectionCount: 1, annotationCount: 8}, {merge: true});
+  });
+
+  it('refuses a new collection past the limit, writing nothing', () => {
+    expect(() =>
+      addToCounts(transaction as never, 'uid', {collectionCount: WRITE_LIMITS.collections}, [
+        'collections',
+        'annotations',
+      ]),
     ).toThrow(WriteLimitError);
     expect(transaction.set).not.toHaveBeenCalled();
   });

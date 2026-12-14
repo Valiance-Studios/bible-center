@@ -178,6 +178,11 @@ test('a verse range can be bookmarked, showing the ribbon', async ({page}) => {
   await page.getByText(VERSE_2).click();
   await page.getByText(VERSE_4).click();
   await page.getByRole('button', {name: 'Bookmark', exact: true}).click();
+  await page
+    .getByRole('dialog', {name: 'Save John 1:2–4 to'})
+    .getByRole('checkbox', {name: /Bookmarks/})
+    .check();
+  await page.getByRole('button', {name: 'Save', exact: true}).click();
 
   await expect(page.locator('#v2').getByRole('img', {name: 'Bookmarked'})).toBeVisible();
 
@@ -185,6 +190,8 @@ test('a verse range can be bookmarked, showing the ribbon', async ({page}) => {
   await expect(page.locator('#v2').getByRole('img', {name: 'Bookmarked'})).toBeVisible();
 
   await page.getByText(VERSE_3).click();
+  await page.getByRole('button', {name: 'Bookmarked', exact: true}).click();
+  await page.getByRole('checkbox', {name: /Bookmarks/}).uncheck();
   await page.getByRole('button', {name: 'Remove bookmark'}).click();
 
   await expect(page.getByRole('img', {name: 'Bookmarked'})).toHaveCount(0);

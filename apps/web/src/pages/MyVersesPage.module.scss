@@ -89,3 +89,11 @@ $phone-width: 900px;
   color: var(--bc-muted);
   font-size: 13px;
 }
+
+.notice {
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--bc-panel);
+  font-size: 15px;
+}

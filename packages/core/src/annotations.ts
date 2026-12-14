@@ -38,6 +38,8 @@ export interface Annotation {
   text?: string;
   /** Only on highlights. Read it through `highlightColorOf`, since highlights saved before colors have none. */
   color?: HighlightColor;
+  /** Only on bookmarks. Read it through `collectionIdOf`, since bookmarks saved before collections have none. */
+  collectionId?: string;
 }
 
 /** How My verses orders a user's annotations: newest first, or as they appear in the Bible. */

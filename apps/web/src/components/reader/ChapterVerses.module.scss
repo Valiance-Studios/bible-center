@@ -98,3 +98,32 @@ $phone-width: 900px;
     cursor: default;
   }
 }
+
+.toolOpen {
+  @extend .tool;
+
+  background: var(--bc-panel);
+}
+
+.bookmarkPopover {
+  padding: 16px 16px 14px;
+  border-color: var(--bc-line);
+  background: var(--bc-field);
+}
+
+// Mantine leaves the drawer's size unset for "auto", which makes it fill the screen, so it fits its contents here.
+.bookmarkSheet {
+  height: auto;
+  border-radius: 14px 14px 0 0;
+  background: var(--bc-page);
+}
+
+.bookmarkSheetBody {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.bookmarkSheetTitle {
+  font-size: 17px;
+  font-weight: 600;
+}

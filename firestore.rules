@@ -131,11 +131,13 @@ service cloud.firestore {
 
     // Keep the translation ids in sync with TRANSLATIONS in apps/web/src/bible/translations.ts.
     // `createdAt` is when the account was first seen, set by the server once and never changed.
-    // The counts and stamps enforce the limits in packages/core/src/limits.ts.
+    // The counts and stamps enforce the limits in packages/core/src/limits.ts. Only the deleteCollection function
+    // deletes collections, so in practice the app never lowers `collectionCount`.
     function isValidUserRecord(uid, before, after) {
       return after.keys().hasOnly([
           'translationId', 'createdAt',
           'annotationCount', 'annotationChange', 'memoryVerseCount', 'memoryVerseChange',
+          'collectionCount', 'collectionChange',
           'lastReportAt', 'lastTopicAt'])
         && (!('translationId' in after) || after.translationId in ['bsb', 'kjv'])
         && ('createdAt' in before
@@ -143,6 +145,7 @@ service cloud.firestore {
           : after.get('createdAt', request.time) == request.time)
         && isValidCountChange(uid, before, after, 'annotationCount', 'annotationChange', 'annotations')
         && isValidCountChange(uid, before, after, 'memoryVerseCount', 'memoryVerseChange', 'memoryVerses')
+        && isValidCountChange(uid, before, after, 'collectionCount', 'collectionChange', 'collections')
         && isValidStamp(before, after, 'lastReportAt')
         && isValidStamp(before, after, 'lastTopicAt');
     }
@@ -177,11 +180,25 @@ service cloud.firestore {
         && get(myUserRecord()).data.get('createdAt', request.time) <= request.time - duration.value(7, 'd');
     }
 
+    // Firestore's own ids, and `default`. Matches parseDeleteCollectionRequest in apps/functions/src/deleteCollection.ts.
+    function isCollectionId(id) {
+      return id is string && id.matches('[A-Za-z0-9]{1,40}');
+    }
+
+    // Matches normalizeCollectionName and COLLECTION_NAME_MAX_LENGTH in packages/core/src/collections.ts.
+    function isCollectionName(name) {
+      return name is string
+        && name.size() > 0 && name.size() <= 50
+        && name == name.trim()
+        && !name.matches('.*\\s\\s.*');
+    }
+
     // Keep in sync with Annotation, HIGHLIGHT_COLORS and NOTE_MAX_LENGTH in packages/core/src/annotations.ts.
-    // A span stays within one chapter, whose id begins both of its verse ids.
-    function isValidAnnotation(data) {
-      return data.keys().hasOnly(['type', 'chapterId', 'startVerse', 'endVerse', 'text', 'color', 'createdAt',
-          'updatedAt'])
+    // A span stays within one chapter, whose id begins both of its verse ids. A bookmark is in one of the user's
+    // collections, which may be created in the same write, as for their first bookmark.
+    function isValidAnnotation(uid, data) {
+      return data.keys().hasOnly(['type', 'chapterId', 'startVerse', 'endVerse', 'text', 'color', 'collectionId',
+          'createdAt', 'updatedAt'])
         && data.keys().hasAll(['type', 'chapterId', 'startVerse', 'endVerse', 'createdAt', 'updatedAt'])
         && data.type in ['highlight', 'bookmark', 'note']
         && data.chapterId is string
@@ -199,7 +216,11 @@ service cloud.firestore {
           : !('text' in data))
         && (data.type == 'highlight'
           ? data.get('color', '') in ['yellow', 'green', 'blue', 'orange', 'purple']
-          : !('color' in data));
+          : !('color' in data))
+        && (data.type == 'bookmark'
+          ? isCollectionId(data.get('collectionId', null))
+            && existsAfter(/databases/$(database)/documents/users/$(uid)/collections/$(data.collectionId))
+          : !('collectionId' in data));
     }
 
     // Accounts an admin blocked, keyed by account id. Only the blockAccount function writes them, since blocking by
@@ -229,19 +250,40 @@ service cloud.firestore {
           && takesFromCount('annotationCount');
 
         allow create: if isWritingOwner(uid)
-          && isValidAnnotation(request.resource.data)
+          && isValidAnnotation(uid, request.resource.data)
           && request.resource.data.createdAt == request.time
           && addsToCount('annotationCount', 5000);
 
         // A note's words can change, and a highlight's color and verses, within its chapter, since clearing or
         // recoloring part of one trims or splits it. Anything else means replacing the annotation.
         allow update: if isWritingOwner(uid)
-          && isValidAnnotation(request.resource.data)
+          && isValidAnnotation(uid, request.resource.data)
           && (resource.data.type == 'note'
             ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
             : resource.data.type == 'highlight'
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['color', 'startVerse', 'endVerse', 'updatedAt']));
+      }
+
+      // Named groups of bookmarks. Keep in sync with BookmarkCollection in packages/core/src/collections.ts. Only
+      // the name changes. Deleting one also deletes its bookmarks and lowers `annotationCount` by more than one,
+      // which these rules accept only one at a time, so only the deleteCollection function deletes them.
+      match /collections/{collectionId} {
+        allow read: if isVerifiedOwner(uid);
+
+        allow create: if isWritingOwner(uid)
+          && isCollectionId(collectionId)
+          && request.resource.data.keys().hasOnly(['name', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['name', 'createdAt', 'updatedAt'])
+          && isCollectionName(request.resource.data.name)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && addsToCount('collectionCount', 100);
+
+        allow update: if isWritingOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt'])
+          && isCollectionName(request.resource.data.name)
+          && request.resource.data.updatedAt == request.time;
       }
 
       // The verses someone is memorizing, keyed like a topic's verses. Keep in sync with MemoryVerse and

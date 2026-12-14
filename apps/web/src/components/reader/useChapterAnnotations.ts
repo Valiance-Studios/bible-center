@@ -1,5 +1,6 @@
-import type {Annotation, ChapterRef} from '@bible-center/core';
+import type {Annotation, BookmarkCollection, ChapterRef} from '@bible-center/core';
 import type {HighlightWrites, NewAnnotation} from '@/firebase/annotations';
+import type {NewBookmark} from '@/firebase/collections';
 
 import {
   addAnnotation,
@@ -11,6 +12,7 @@ import {
 
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {chapterIdOf} from '@bible-center/core';
+import {saveBookmarks} from '@/firebase/collections';
 import {limitOf} from '@/firebase/userRecord';
 import {annotationQueryKeys} from '@/components/annotationQueryKeys';
 
@@ -42,15 +44,19 @@ export function useChapterAnnotations(uid: string | undefined, reference: Chapte
     onSettled: () => queryClient.invalidateQueries({queryKey: annotationQueryKeys.forUser(uid)}),
   });
 
+  const limit = limitOf(change.error);
+
   return {
     annotations: data,
     hasLoadError,
     isLoading,
     isSaving: change.isPending,
     hasError: change.isError,
-    /** Whether the last change failed because the user keeps as many annotations as one account may. */
-    isFull: limitOf(change.error)?.type === 'count',
+    /** What the user keeps as many of as one account may, if that is why the last change failed. */
+    fullKind: limit?.type === 'count' ? limit.kind : null,
     add: (annotation: NewAnnotation) => change.mutateAsync((userId) => addAnnotation(userId, annotation)),
+    saveBookmarks: (bookmark: NewBookmark, addTo: BookmarkCollection[], removes: string[]) =>
+      change.mutateAsync((userId) => saveBookmarks(userId, bookmark, addTo, removes)),
     removeAll: (ids: string[]) => change.mutateAsync((userId) => removeAnnotations(userId, ids)),
     changeHighlights: (writes: HighlightWrites) => change.mutateAsync((userId) => writeHighlights(userId, writes)),
     updateNote: (id: string, text: string) => change.mutateAsync((userId) => updateNoteText(userId, id, text)),

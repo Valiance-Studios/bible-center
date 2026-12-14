@@ -26,6 +26,23 @@
       ]
     },
     {
+      "collectionGroup": "annotations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "collectionId", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "annotations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "collectionId", "order": "ASCENDING"},
+        {"fieldPath": "startVerse", "order": "ASCENDING"},
+        {"fieldPath": "endVerse", "order": "ASCENDING"}
+      ]
+    },
+    {
       "collectionGroup": "votes",
       "queryScope": "COLLECTION_GROUP",
       "fields": [

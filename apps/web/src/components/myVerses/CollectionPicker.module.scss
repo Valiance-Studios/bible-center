@@ -1,0 +1,65 @@
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--bc-panel);
+
+  @media (max-width: 760px) {
+    flex-wrap: nowrap;
+    padding: 8px;
+  }
+}
+
+.label {
+  margin-right: 2px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.hiddenLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.select {
+  // Wide enough for most names with their counts; New collection wraps below when the column is narrow.
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 260px;
+
+  @media (max-width: 760px) {
+    flex: 1;
+  }
+}
+
+.field {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.quiet {
+  padding: 0 10px;
+  color: var(--bc-accent);
+  font-weight: 500;
+}
+
+.trash {
+  color: var(--bc-rubric);
+}
+
+.danger {
+  color: var(--bc-rubric);
+}
+
+.spacer {
+  flex: 1;
+}
