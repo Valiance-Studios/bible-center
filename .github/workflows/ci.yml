@@ -1,15 +1,14 @@
 name: CI
 
+# Runs on pull requests only. Branch protection needs both jobs to pass on a branch up to date with main, so what merges
+# has already been tested, and release.yml deploys it without testing it again.
 on:
   pull_request:
-  push:
-    branches: [main]
 
-# A newer push to the same branch or PR cancels the run in progress. On main, where runs deploy, a newer run waits
-# instead, since stopping a deploy partway could leave functions half updated.
+# A newer push to the same pull request cancels the run in progress.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -75,32 +74,3 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report/
           retention-days: 7
-
-  # Merging to main releases it: staging first, then production, once every check passes.
-  # See "Releasing" in docs/DEPLOYMENT.md.
-  deploy-staging:
-    name: Deploy to staging
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, emulator-tests]
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/deploy.yml
-    with:
-      environment: staging
-      project: vs-bible-center-dev
-      project-number: '501647012642'
-      service-account: sa-bc-github-deploy-dev
-
-  deploy-production:
-    name: Deploy to production
-    needs: deploy-staging
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/deploy.yml
-    with:
-      environment: production
-      project: vs-bible-center-prod
-      project-number: '571475032694'
-      service-account: sa-bc-github-deploy-prod

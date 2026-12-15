@@ -11,11 +11,11 @@ Production's site is the second Hosting site in its project, `vs-bible-center`, 
 
 ## Releasing
 
-Merging a pull request releases it. When a push to `main` passes CI, the `deploy-staging` and then `deploy-production` jobs in `.github/workflows/ci.yml` deploy Hosting, Firestore rules and indexes, and Cloud Functions to each project, through `.github/workflows/deploy.yml`. So a pull request must be ready to release before it merges:
+Merging a pull request releases it. On a push to `main`, the `deploy-staging` and then `deploy-production` jobs in `.github/workflows/release.yml` deploy Hosting, Firestore rules and indexes, and Cloud Functions to each project, through `.github/workflows/deploy.yml`. So a pull request must be ready to release before it merges:
 
 1. Deploy the branch to staging with `npm run deploy:staging`, and try the change on [vs-bible-center-dev.web.app](https://vs-bible-center-dev.web.app).
 2. Do anything the change needs in the consoles of **both** projects first, such as a service account or a setting; the pull request's Notes list it. New indexes deploy with the release, and take a few minutes to build.
-3. Merge. `main` requires a pull request, both CI checks, and the branch up to date with `main`, so what merges is what was tested, and nobody can push to `main` directly, admins included.
+3. Merge. `main` requires a pull request, both CI checks, and the branch up to date with `main`, so what merges is what was tested, and nobody can push to `main` directly, admins included. The release does not run the tests again, so these rules are what keep untested code out of production: if the required checks or the up-to-date rule are ever turned off, make `release.yml` run the tests before it deploys.
 
 Each environment's build has its own config compiled in, so production is built again from the same commit rather than copied from staging. Runs on `main` never cancel each other, since a deploy stopped partway could leave functions half updated: a newer one waits, and an older run whose commit is no longer `main` is refused by `check-release.ts` and leaves production to the newer run.
 
@@ -90,7 +90,7 @@ gcloud iam service-accounts add-iam-policy-binding $DEPLOY --project $PROJECT --
   --member "principalSet://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/github/attribute.repository_id/$REPO_ID"
 ```
 
-Then add the project to `.github/workflows/ci.yml` as a deploy job, with its number and account. A new function's account needs the same Service Account User grant before the release that adds it.
+Then add the project to `.github/workflows/release.yml` as a deploy job, with its number and account. A new function's account needs the same Service Account User grant before the release that adds it.
 
 ## Deploying by Hand
 
@@ -301,7 +301,7 @@ Everything a new project needs before its first deploy, in order. Production was
 7. **Web app config:** fill in the mode's env file in `apps/web` from Project settings > Your apps.
 8. **API key:** restrict it (see [API Key Restrictions](#api-key-restrictions)).
 9. **Cloud Functions:** turn on the APIs for Cloud Functions, Cloud Run, Cloud Build, Artifact Registry and Eventarc, create the service accounts, add `apps/functions/.env.<project id>`, and grant the build role (see [Cloud Functions](#cloud-functions)).
-10. **GitHub deploys:** the identity pool and deploy account (see [How GitHub Signs In](#how-github-signs-in)), and a deploy job in `ci.yml`.
+10. **GitHub deploys:** the identity pool and deploy account (see [How GitHub Signs In](#how-github-signs-in)), and a deploy job in `release.yml`.
 11. **Deploy,** then make the first admin (see [Roles](#roles)), and enforce App Check for Firestore and Authentication once its metrics show verified requests (see [Enforcement](#enforcement)).
 12. **Try it on the site:** sign in with Google, register by email, set up two-step sign-in from the Review page, and register a `@mailinator.com` address to see it refused.
 

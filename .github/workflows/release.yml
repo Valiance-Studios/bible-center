@@ -1,0 +1,43 @@
+name: Release
+
+# Merging to main releases it: staging first, then production. Nothing is tested here, since branch protection only
+# lets in pull requests that are up to date with main and pass ci.yml, so the tests already ran on this same code.
+# If either rule is ever turned off, run the tests here again before deploying.
+# See "Releasing" in docs/DEPLOYMENT.md.
+on:
+  push:
+    branches: [main]
+
+# A newer release waits for the one in progress, since stopping a deploy partway could leave functions half updated.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-staging:
+    name: Deploy to staging
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      project: vs-bible-center-dev
+      project-number: '501647012642'
+      service-account: sa-bc-github-deploy-dev
+
+  deploy-production:
+    name: Deploy to production
+    needs: deploy-staging
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+      project: vs-bible-center-prod
+      project-number: '571475032694'
+      service-account: sa-bc-github-deploy-prod
