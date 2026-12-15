@@ -2,8 +2,9 @@ import {useEffect} from 'react';
 import {MutationCache, QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {createBrowserRouter, Navigate, RouterProvider} from 'react-router';
 import {MantineProvider} from '@mantine/core';
-import {MEMORIZE_PRACTICE_PATH, READER_START_PATH} from '@/bible/paths';
+import {MEMORIZE_PRACTICE_PATH} from '@/bible/paths';
 import {AppLayout} from '@/components/AppLayout';
+import {ContinueReading} from '@/components/reader/ContinueReading';
 import {HomePage} from '@/pages/HomePage';
 import {MemorizePage} from '@/pages/MemorizePage';
 import {MemorizePracticePage} from '@/pages/MemorizePracticePage';
@@ -25,7 +26,7 @@ const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       {path: '/', element: <HomePage />},
-      {path: '/read', element: <Navigate to={READER_START_PATH} replace />},
+      {path: '/read', element: <ContinueReading />},
       {path: '/read/:book/:chapter', element: <ReaderPage />},
       {path: '/search', element: <SearchPage />},
       {path: '/topics', element: <TopicsPage />},

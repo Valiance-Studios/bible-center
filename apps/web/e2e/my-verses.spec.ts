@@ -177,13 +177,12 @@ test('it shows 20 at a time, in the chosen order and filter', async ({page}) => 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}});
 
-  test('it opens from the menu, and the page does not scroll sideways', async ({page}) => {
+  test('it opens from the account menu, and the page does not scroll sideways', async ({page}) => {
     await signInAsNewUser(page);
     await openChapter(page, '/read/john/1');
     await mark(page, [1, 2], 'Highlight yellow');
 
-    await page.getByRole('button', {name: 'Open menu'}).click();
-    await page.getByRole('link', {name: 'My verses'}).click();
+    await openMyVerses(page);
 
     await expect(references(page)).toHaveText(['John 1:1–2']);
     // The full translation names do not fit beside the order picker, so they become initialisms.

@@ -9,7 +9,7 @@ export interface AccountLink {
   count?: number;
 }
 
-/** The signed-in pages this user can open, for the account and phone menus. */
+/** The signed-in pages this user can open, for the account menu. */
 export function useAccountLinks(): AccountLink[] {
   const status = useAuthStore((state) => state.status);
   const role = useAuthStore((state) => state.role);

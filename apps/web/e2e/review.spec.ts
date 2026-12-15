@@ -120,21 +120,21 @@ test('a member has no Review link and cannot see the page', async ({page}) => {
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}});
 
-  test('Review and People open from the menu, and neither page scrolls sideways', async ({page}) => {
+  test('Review and People open from the account menu, and neither page scrolls sideways', async ({page}) => {
     const {name, slug} = await startUniqueTopic('phone');
 
     await addReport({topic: slug, verseKey: VERSE_ID, reason: 'fit', details: 'x'.repeat(200), createdAt: new Date()});
     await signInAsNewUser(page, 'admin');
 
-    await page.getByRole('button', {name: 'Open menu'}).click();
-    await page.getByRole('link', {name: /^Review/}).click();
+    await openAccountMenu(page);
+    await page.getByRole('menuitem', {name: /^Review/}).click();
     await expect(page.getByRole('article', {name: `${REFERENCE} on ${name}`})).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     ).toBeLessThanOrEqual(0);
 
-    await page.getByRole('button', {name: 'Open menu'}).click();
-    await page.getByRole('link', {name: 'People'}).click();
+    await openAccountMenu(page);
+    await page.getByRole('menuitem', {name: 'People'}).click();
     await expect(page.getByRole('heading', {name: 'People'})).toBeVisible();
     await expect(page.getByText('You', {exact: true})).toBeVisible();
     expect(

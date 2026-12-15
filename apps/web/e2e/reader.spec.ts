@@ -16,6 +16,46 @@ test('Read opens Genesis 1 in the Berean Standard Bible for a new visitor', asyn
   await expect(page).toHaveTitle('Genesis 1 | Bible Center');
 });
 
+test('Read goes back to the last chapter opened, including after a reload', async ({page}) => {
+  const read = page.getByRole('banner').getByRole('link', {name: 'Read'});
+
+  await page.goto('/read/john/3');
+  await page.getByRole('link', {name: 'Next chapter: John 4'}).click();
+  await expect(page.getByRole('heading', {name: 'John 4'})).toBeVisible();
+
+  await page.getByRole('banner').getByRole('link', {name: 'Topics'}).click();
+  await expect(page).toHaveURL(/\/topics$/);
+  await read.click();
+  await expect(page).toHaveURL(/\/read\/john\/4$/);
+
+  await page.goto('/');
+  await read.click();
+  await expect(page.getByRole('heading', {name: 'John 4'})).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+  test.use({viewport: {width: 390, height: 844}});
+
+  test('Read in the menu opens Genesis 1 at first, then the last chapter opened', async ({page}) => {
+    const readFromMenu = async () => {
+      await page.getByRole('button', {name: 'Open menu'}).click();
+      await page.getByRole('dialog', {name: 'Bible Center'}).getByRole('link', {name: 'Read'}).click();
+    };
+
+    await page.goto('/');
+    await readFromMenu();
+    await expect(page.getByRole('heading', {name: 'Genesis 1'})).toBeVisible();
+
+    await page.getByLabel('Book').selectOption('john');
+    await expect(page.getByRole('heading', {name: 'John 1'})).toBeVisible();
+
+    await page.goto('/');
+    await readFromMenu();
+    await expect(page).toHaveURL(/\/read\/john\/1$/);
+    await expect(page.getByRole('dialog', {name: 'Bible Center'})).toBeHidden();
+  });
+});
+
 test('switching translation changes the text and is remembered', async ({page}) => {
   await page.goto('/read/genesis/1');
 

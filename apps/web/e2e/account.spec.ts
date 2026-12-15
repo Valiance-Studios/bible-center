@@ -70,14 +70,36 @@ test('someone deletes their account from the account menu, after typing delete',
   await expect(uidOf(user.email)).rejects.toThrow('No account exists');
 });
 
-test('the phone menu offers the privacy policy and deleting the account', async ({page}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  await signInAsNewUser(page);
-  await page.getByRole('button', {name: 'Open menu'}).click();
+test.describe('on a phone', () => {
+  test.use({viewport: {width: 390, height: 844}});
 
-  const menu = page.getByRole('dialog', {name: 'Bible Center'});
+  test('the footer links the privacy policy', async ({page}) => {
+    await page.goto('/');
+    await page.getByRole('contentinfo').getByRole('link', {name: 'Privacy'}).click();
 
-  await expect(menu.getByRole('link', {name: 'Privacy'})).toBeVisible();
-  await menu.getByRole('button', {name: 'Delete account'}).click();
-  await expect(page.getByRole('dialog', {name: 'Delete your account?'})).toBeVisible();
+    await expect(page).toHaveURL(/\/privacy$/);
+  });
+
+  test('account pages and deleting the account are in the account menu, not the phone menu', async ({page}) => {
+    await signInAsNewUser(page, 'admin');
+    await page.getByRole('button', {name: 'Open menu'}).click();
+
+    const phoneMenu = page.getByRole('dialog', {name: 'Bible Center'});
+
+    await expect(phoneMenu.getByRole('link')).toHaveText(['Search', 'Read', 'Topics', 'Memorize']);
+    await expect(phoneMenu.getByRole('button', {name: 'Delete account'})).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(phoneMenu).toBeHidden();
+
+    await page.getByRole('button', {name: 'Account menu'}).click();
+    await expect(page.getByRole('menuitem')).toHaveText([
+      'My verses',
+      /^Review/,
+      'People',
+      'Sign out',
+      'Delete account',
+    ]);
+    await page.getByRole('menuitem', {name: 'Delete account'}).click();
+    await expect(page.getByRole('dialog', {name: 'Delete your account?'})).toBeVisible();
+  });
 });

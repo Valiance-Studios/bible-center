@@ -51,9 +51,6 @@ export function AccountMenu({onDeleteAccount}: AccountMenuProps) {
             Account status
           </Menu.Item>
         )}
-        <Menu.Item component={Link} to="/privacy">
-          Privacy
-        </Menu.Item>
         <Menu.Item onClick={() => void signOut()}>Sign out</Menu.Item>
         <Menu.Divider />
         <Menu.Item color="red" onClick={onDeleteAccount}>

@@ -24,10 +24,9 @@ test('the footer opens About, which credits the translations and data', async ({
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}});
 
-  test('the menu opens About', async ({page}) => {
+  test('the footer opens About', async ({page}) => {
     await page.goto('/');
-    await page.getByRole('button', {name: 'Open menu'}).click();
-    await page.getByRole('button', {name: 'About', exact: true}).click();
+    await page.getByRole('contentinfo').getByRole('button', {name: 'About Bible Center'}).click();
 
     await expect(page.getByRole('dialog', {name: 'About Bible Center'})).toBeVisible();
   });

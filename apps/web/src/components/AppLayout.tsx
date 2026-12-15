@@ -75,12 +75,7 @@ export function AppLayout() {
         ))}
       </nav>
 
-      <PhoneMenu
-        opened={menuOpened}
-        onClose={() => setMenuOpened(false)}
-        onAbout={() => setAboutOpened(true)}
-        onDeleteAccount={() => setDeleteOpened(true)}
-      />
+      <PhoneMenu opened={menuOpened} onClose={() => setMenuOpened(false)} />
 
       <Outlet />
 
