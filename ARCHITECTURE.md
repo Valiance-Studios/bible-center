@@ -13,6 +13,7 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Environments: staging (`vs-bible-center-dev`) and production (`vs-bible-center-prod`, at `vs-bible-center.web.app`), CI in `.github/workflows/ci.yml` | Live. Production was first released November 16, 2026. Merging to `main` releases to both, automatically since #39; see [Releasing](#releasing) |
 | Design mockups for V1 | Approved |
 | Highlight colors and bookmark collections | Released (#46, #48), with their data migrated in both projects |
+| Simpler collection controls on My verses | Built; released when its pull request merges |
 | Boards | Next: design and mockups first |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
@@ -101,9 +102,9 @@ To do when reached:
 | `SignUpRefused.dc.html` | A sign-up from a temporary email service refused |
 | `ReaderHighlightColors.dc.html` | The reader's five highlight swatches, and changing or removing a highlight's color |
 | `ReaderBookmarkCollections.dc.html` | Bookmarking a verse to one or more collections, or a new one |
-| `MyVersesCollections.dc.html` | My verses' collection picker, with renaming, creating and deleting a collection |
+| `MyVersesCollectionMenu.dc.html` | My verses' collection heading, which lists and creates collections, and its menu to rename or delete one |
 | `PhoneReaderCollections.dc.html` | The swatches and the bookmark sheet on a phone |
-| `PhoneMyVersesCollections.dc.html` | A collection on My verses on a phone, with its menu |
+| `PhoneMyVersesCollectionMenu.dc.html` | The same collection heading and menu on a phone |
 
 The canvas is the source of truth for the design. To work from it in a new session, read `project/canvas.json` and any `project/<artboard>` from that URL with the Artifact tool. The design language is in [UI.md](docs/UI.md#design-language).
 
@@ -336,7 +337,7 @@ Every bookmark is in a collection, and a verse can be in several: each bookmark 
 
 - **The popover** (`BookmarkChoices`, in a Mantine `Popover`, or a bottom `Drawer` on phones) lists every collection with its bookmark count, which `listCollections` gets with a count query per collection. The collections whose bookmarks overlap the selection start checked (`collectionsHolding`), and nothing remembers the last one used. Save stays disabled until something is checked, and becomes "Remove bookmark" when a bookmarked selection has every box unchecked. `planBookmarkSave` turns the boxes into writes: a newly checked collection gets the selection, an unchecked one loses every bookmark overlapping it (even one reaching past the selection), and one left checked is not touched. "New collection" adds a checked name to the list, which is saved only with the bookmark.
 - **Saving** (`saveBookmarks`) adds to each collection one transaction at a time, then removes, since the rules accept one change to a count per write. `addBookmark` creates the collection in the same transaction when it does not exist yet, raising both counts in one write to the record (`addToCounts`); the rules check that a bookmark's `collectionId` names one of the user's collections after the write (`existsAfter`). Someone with no collections is offered the default one before it exists, with a count of 0.
-- **My verses**, under Bookmarks, has a collection picker with counts (`CollectionPicker`), followed by Rename, a red trash button for Delete, and New collection; on phones those three are in a "⋯" menu. Rename and New edit the name in place. In All, a bookmark is labelled "Bookmark in <collection>", and its remove button reads "Remove from <collection>".
+- **My verses**, under Bookmarks, names the collection shown in a heading (`CollectionPicker`). It opens a Mantine `Menu` of every collection with its count, ending with New collection, and a "⋯" menu beside it has Rename and Delete. Rename and New edit the name in place. In All, a bookmark is labelled "Bookmark in <collection>", and its remove button reads "Remove from <collection>".
 - **Deleting a collection** asks first, saying how many bookmarks go with it (`DeleteCollectionDialog`), then calls the `deleteCollection` function. The app cannot do it, since it would lower `annotationCount` by more than one in a write, so the rules refuse every delete of a collection. The function checks App Check and that the caller can write (`requireWriter`: a verified email, not blocked), and reaches only `users/{caller}/collections`. It deletes the bookmarks in transactions of up to 499 with the lowered count, then the collection with its count, then sweeps once more for any bookmark added meanwhile, which the rules refuse once the collection is gone. Bookmarks go first, so a failure partway leaves the collection to delete again. It runs as `sa-bc-delete-collection-<env>`.
 
 ```mermaid
