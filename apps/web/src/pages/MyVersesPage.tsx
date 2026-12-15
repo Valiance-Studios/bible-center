@@ -39,9 +39,6 @@ const DEFAULT_ORDER: AnnotationOrder = 'recent';
 /** Below this width, the order and translation pickers sit side by side and the full translation names do not fit. */
 const COMPACT_PICKERS_QUERY = '(max-width: 520px)';
 
-/** Below this width, the collection's Rename, Delete and New move into a menu. */
-const COMPACT_COLLECTION_QUERY = '(max-width: 760px)';
-
 function parseFilter(value: string | null): Filter {
   return FILTERS.find((filter) => filter.value === value)?.value ?? DEFAULT_FILTER;
 }
@@ -67,7 +64,6 @@ function SavedVerses({uid}: {uid: string}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const translation = findTranslation(useTranslationStore((state) => state.translationId));
   const isCompact = useMediaQuery(COMPACT_PICKERS_QUERY, false, {getInitialValueInEffect: false});
-  const isCompactCollection = useMediaQuery(COMPACT_COLLECTION_QUERY, false, {getInitialValueInEffect: false});
   const filter = parseFilter(searchParams.get('show'));
   const order = parseOrder(searchParams.get('order'));
   const collections = useCollections(uid);
@@ -199,7 +195,6 @@ function SavedVerses({uid}: {uid: string}) {
           onRename={(name) => collections.rename(collection?.id ?? '', name)}
           onCreate={async (name) => setParams({collection: await collections.create(name)})}
           onDelete={() => setIsDeleting(true)}
-          isCompact={isCompactCollection}
           canChange={!isBlocked}
         />
       )}

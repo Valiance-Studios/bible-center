@@ -1,65 +1,123 @@
+$phone-width: 760px;
+
 .picker {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  margin-bottom: 8px;
+}
+
+.heading {
+  min-width: 0;
+  // Lines the name up with the verses below, with room around it for the hover background.
+  margin: 0 0 0 -10px;
+  font: inherit;
+}
+
+.switch {
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
-  padding: 12px 14px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
   border-radius: 6px;
-  background: var(--bc-panel);
+  background: none;
+  color: var(--bc-ink);
+  font:
+    500 24px 'Literata',
+    serif;
+  cursor: pointer;
 
-  @media (max-width: 760px) {
-    flex-wrap: nowrap;
-    padding: 8px;
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--bc-panel);
+  }
+
+  svg {
+    flex: none;
+    color: var(--bc-accent);
+  }
+
+  @media (max-width: $phone-width) {
+    font-size: 22px;
   }
 }
 
-.label {
-  margin-right: 2px;
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.hiddenLabel {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+.name {
   overflow: hidden;
-  clip-path: inset(50%);
+  min-width: 0;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.select {
-  // Wide enough for most names with their counts; New collection wraps below when the column is narrow.
-  flex: 1 1 200px;
-  min-width: 0;
-  max-width: 260px;
+.count {
+  flex: none;
+  margin-right: 4px;
+  color: var(--bc-muted);
+  font-size: 14px;
 
-  @media (max-width: 760px) {
-    flex: 1;
+  // The list has the counts, and the name needs the room.
+  @media (max-width: $phone-width) {
+    display: none;
   }
 }
 
-.field {
-  flex: 1 1 220px;
-  min-width: 0;
-  max-width: 320px;
+.actions {
+  flex: none;
+  color: var(--bc-muted);
+
+  @media (max-width: $phone-width) {
+    margin-left: auto;
+  }
 }
 
-.quiet {
-  padding: 0 10px;
+// Scrolls on its own when there are many collections, so New collection stays in view.
+.list {
+  overflow-y: auto;
+  max-height: min(308px, 50vh);
+}
+
+.option,
+.create,
+.danger {
+  min-height: 44px;
+}
+
+.option[aria-checked='true'] {
+  font-weight: 600;
+}
+
+.optionCount {
+  color: var(--bc-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.create {
   color: var(--bc-accent);
   font-weight: 500;
-}
-
-.trash {
-  color: var(--bc-rubric);
 }
 
 .danger {
   color: var(--bc-rubric);
 }
 
-.spacer {
-  flex: 1;
+.field {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+
+.save {
+  flex: none;
+  padding: 0 14px;
+}
+
+.cancel {
+  flex: none;
+  padding: 0 10px;
+  color: var(--bc-accent);
+  font-weight: 500;
 }

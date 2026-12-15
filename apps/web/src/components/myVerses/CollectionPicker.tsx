@@ -1,9 +1,10 @@
 import type {FormEvent} from 'react';
 import type {CollectionSummary} from '@/firebase/collections';
 
-import {useId, useState} from 'react';
+import {useState} from 'react';
 import {COLLECTION_NAME_MAX_LENGTH, isCollectionName, normalizeCollectionName} from '@bible-center/core';
-import {ActionIcon, Alert, Button, Menu, NativeSelect, TextInput} from '@mantine/core';
+import {ActionIcon, Alert, Button, CheckIcon, Menu, TextInput} from '@mantine/core';
+import {bookmarkCount} from '@/components/collections/collectionNames';
 import classes from './CollectionPicker.module.scss';
 
 interface CollectionPickerProps {
@@ -15,27 +16,25 @@ interface CollectionPickerProps {
   /** Resolves once created, after which the page shows the new collection. */
   onCreate: (name: string) => Promise<unknown>;
   onDelete: () => void;
-  /** Phones put New, Rename and Delete in a menu. */
-  isCompact: boolean;
   /** A blocked account can switch between collections but not change them. */
   canChange: boolean;
 }
 
 type Mode = 'pick' | 'rename' | 'create';
 
-const TrashIcon = (
+const ChevronIcon = (
   <svg
-    width="20"
-    height="20"
+    width="18"
+    height="18"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.8"
+    strokeWidth="2.2"
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"
   >
-    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+    <path d="M6 9l6 6 6-6" />
   </svg>
 );
 
@@ -54,8 +53,8 @@ const MoreIcon = (
 );
 
 /**
- * My verses' bookmark collection picker, with each collection's count, and Rename, Delete and New collection. Renaming
- * and creating edit the name in place of the picker.
+ * The bookmark collection My verses shows, as a heading that opens the list of collections, with New collection at its
+ * end. A menu beside it has Rename and Delete. Renaming and creating edit the name in place of the heading.
  */
 export function CollectionPicker({
   collections,
@@ -64,11 +63,8 @@ export function CollectionPicker({
   onRename,
   onCreate,
   onDelete,
-  isCompact,
   canChange,
 }: CollectionPickerProps) {
-  const selectId = useId();
-  const fieldId = useId();
   const [mode, setMode] = useState<Mode>('pick');
   const [draft, setDraft] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -106,11 +102,9 @@ export function CollectionPicker({
     return (
       <>
         <form className={classes.picker} onSubmit={(event) => void saveName(event)}>
-          <label htmlFor={fieldId} className={classes.label}>
-            {mode === 'rename' ? 'Rename' : 'New collection'}
-          </label>
           <TextInput
-            id={fieldId}
+            aria-label={mode === 'rename' ? `New name for ${current?.name}` : 'New collection name'}
+            placeholder={mode === 'rename' ? undefined : 'New collection name'}
             className={classes.field}
             size="md"
             maxLength={COLLECTION_NAME_MAX_LENGTH}
@@ -118,10 +112,22 @@ export function CollectionPicker({
             onChange={(event) => setDraft(event.currentTarget.value)}
             autoFocus
           />
-          <Button type="submit" size="md" disabled={!isCollectionName(name) || isUnchanged} loading={isSaving}>
-            {mode === 'rename' ? 'Save name' : 'Create'}
+          <Button
+            type="submit"
+            size="md"
+            className={classes.save}
+            disabled={!isCollectionName(name) || isUnchanged}
+            loading={isSaving}
+          >
+            {mode === 'rename' ? 'Save' : 'Create'}
           </Button>
-          <Button variant="default" size="md" onClick={() => setMode('pick')} disabled={isSaving}>
+          <Button
+            variant="subtle"
+            size="md"
+            className={classes.cancel}
+            onClick={() => setMode('pick')}
+            disabled={isSaving}
+          >
             Cancel
           </Button>
         </form>
@@ -140,58 +146,69 @@ export function CollectionPicker({
 
   return (
     <div className={classes.picker}>
-      <label htmlFor={selectId} className={isCompact ? classes.hiddenLabel : classes.label}>
-        Collection
-      </label>
-      <NativeSelect
-        id={selectId}
-        className={classes.select}
-        size="md"
-        value={current.id}
-        data={collections.map(({id, name: collectionName, bookmarkCount}) => ({
-          value: id,
-          label: `${collectionName} (${bookmarkCount.toLocaleString('en-US')})`,
-        }))}
-        onChange={(event) => onPick(event.currentTarget.value)}
-      />
+      <h2 className={classes.heading}>
+        <Menu position="bottom-start" width={300} checkIcon={<CheckIcon size={12} />}>
+          <Menu.Target>
+            <button type="button" className={classes.switch} aria-label={`Collection: ${current.name}`}>
+              <span className={classes.name}>{current.name}</span>
+              {ChevronIcon}
+            </button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <div className={classes.list}>
+              <Menu.RadioGroup value={current.id} onChange={onPick}>
+                {collections.map((collection) => (
+                  <Menu.RadioItem
+                    key={collection.id}
+                    value={collection.id}
+                    className={classes.option}
+                    classNames={{itemLabel: classes.name}}
+                    rightSection={
+                      <span className={classes.optionCount}>{collection.bookmarkCount.toLocaleString('en-US')}</span>
+                    }
+                    closeMenuOnClick
+                  >
+                    {collection.name}
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioGroup>
+            </div>
+            {canChange && (
+              <>
+                <Menu.Divider aria-hidden="true" />
+                <Menu.Item className={classes.create} leftSection={PlusIcon} onClick={() => startEditing('create')}>
+                  New collection
+                </Menu.Item>
+              </>
+            )}
+          </Menu.Dropdown>
+        </Menu>
+      </h2>
+      <span className={classes.count}>{bookmarkCount(current.bookmarkCount)}</span>
 
-      {canChange &&
-        (isCompact ? (
-          <Menu position="bottom-end" width={210}>
-            <Menu.Target>
-              <ActionIcon variant="default" size={44} aria-label="Collection actions">
-                {MoreIcon}
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item onClick={() => startEditing('create')}>New collection</Menu.Item>
-              <Menu.Item onClick={() => startEditing('rename')}>{`Rename ${current.name}`}</Menu.Item>
-              <Menu.Divider aria-hidden="true" />
-              <Menu.Item className={classes.danger} onClick={onDelete}>{`Delete ${current.name}`}</Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-        ) : (
-          <>
-            <Button variant="subtle" size="md" className={classes.quiet} onClick={() => startEditing('rename')}>
-              Rename
-            </Button>
+      {canChange && (
+        <Menu position="bottom-start" width={200}>
+          <Menu.Target>
             <ActionIcon
               variant="subtle"
               color="gray"
-              className={classes.trash}
               size={44}
-              aria-label={`Delete ${current.name}`}
-              title={`Delete ${current.name}`}
-              onClick={onDelete}
+              className={classes.actions}
+              aria-label={`Actions for ${current.name}`}
             >
-              {TrashIcon}
+              {MoreIcon}
             </ActionIcon>
-            <span className={classes.spacer} />
-            <Button variant="default" size="md" leftSection={PlusIcon} onClick={() => startEditing('create')}>
-              New collection
-            </Button>
-          </>
-        ))}
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item className={classes.option} onClick={() => startEditing('rename')}>
+              Rename
+            </Menu.Item>
+            <Menu.Item className={classes.danger} onClick={onDelete}>
+              Delete collection
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+      )}
     </div>
   );
 }
