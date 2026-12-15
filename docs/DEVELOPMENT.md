@@ -63,7 +63,7 @@ Before opening a pull request, run `npm run check`, `npm run type-check`, `npm r
 | `npm run test:emulator` | Security rules, and the Cloud Functions' and data migrations' code through the Admin SDK, against the Auth and Firestore emulators | `tests/rules`, `tests/functions`, `tests/migrations` |
 | `npm run test:e2e` | Playwright against the dev server and emulators, configured by `apps/web/playwright.config.ts` | `apps/web/e2e` |
 
-GitHub Actions runs the same checks on every pull request and push to `main` (`.github/workflows/ci.yml`). The `checks` job runs formatting and lint, type-check, build and unit tests. The `emulator-tests` job installs Java for the Firestore emulator, caches the emulator downloads, and runs the rules and E2E tests. When it fails, the Playwright HTML report, with traces from retried tests, is attached to the run as the `playwright-report` artifact. On pushes to `main`, two more jobs release the commit to staging and production; see [Releasing](DEPLOYMENT.md#releasing).
+GitHub Actions runs the same checks on every pull request (`.github/workflows/ci.yml`). The `checks` job runs formatting and lint, type-check, build and unit tests. The `emulator-tests` job installs Java for the Firestore emulator, caches the emulator downloads, and runs the rules and E2E tests. When it fails, the Playwright HTML report, with traces from retried tests, is attached to the run as the `playwright-report` artifact. Pushes to `main` are not tested again; `.github/workflows/release.yml` releases them to staging and production. See [Releasing](DEPLOYMENT.md#releasing).
 
 **Keep copyrighted text out of tests.** Fixtures must use public-domain translations or invented text. See [Copyrighted Text](../ARCHITECTURE.md#copyrighted-text).
 

@@ -1,6 +1,6 @@
 name: Deploy
 
-# Deploys Hosting, Firestore rules and indexes, and Cloud Functions to one project. ci.yml calls it for staging, then
+# Deploys Hosting, Firestore rules and indexes, and Cloud Functions to one project. release.yml calls it for staging, then
 # production, on pushes to main. It signs in to Google Cloud through Workload Identity Federation, which trusts only
 # this repository's main branch, so there is no key to store or leak. See "Releasing" in docs/DEPLOYMENT.md.
 on:

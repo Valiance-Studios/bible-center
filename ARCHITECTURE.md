@@ -10,10 +10,10 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | --- | --- |
 | V1: reading, search, annotations, My verses, topics and voting, Hebrew and Greek study, memorization, Verse of the Day, accounts and sign-up, roles and review, blocking, privacy and account deletion, About | Built and released. [UI.md](docs/UI.md) describes each page |
 | Security: Firestore rules and indexes, App Check, two-step sign-in for staff, refusing temporary emails, write limits | Built and released; see [Security](#security) |
-| Environments: staging (`vs-bible-center-dev`) and production (`vs-bible-center-prod`, at `vs-bible-center.web.app`), CI in `.github/workflows/ci.yml` | Live. Production was first released November 16, 2026. Merging to `main` releases to both, automatically since #39; see [Releasing](#releasing) |
+| Environments: staging (`vs-bible-center-dev`) and production (`vs-bible-center-prod`, at `vs-bible-center.web.app`), CI in `.github/workflows/ci.yml` and releases in `release.yml` | Live. Production was first released November 16, 2026. Merging to `main` releases to both, automatically since #39; see [Releasing](#releasing) |
 | Design mockups for V1 | Approved |
 | Highlight colors and bookmark collections | Released (#46, #48), with their data migrated in both projects |
-| Simpler collection controls on My verses | Built; released when its pull request merges |
+| Simpler collection controls on My verses | Released (#51) |
 | Boards | Next: design and mockups first |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
@@ -908,14 +908,14 @@ flowchart LR
 
 ### Releasing
 
-Merging a pull request releases it. `main` only takes pull requests whose CI checks pass and that are up to date with it, so what merges is what was tried on staging. CI then deploys the commit to staging and production, signing in through each project's Workload Identity pool, which trusts only this repository's `main`:
+Merging a pull request releases it. `main` only takes pull requests whose CI checks pass and that are up to date with it, so what merges is what was tried on staging. The tests do not run again after the merge: `release.yml` deploys the commit to staging, then production, signing in through each project's Workload Identity pool, which trusts only this repository's `main`:
 
 ```mermaid
 flowchart LR
-  pr["Pull request<br/>tried on staging by hand"] --> merge["Merge to main<br/>branch protection"]
-  merge --> checks["ci.yml: checks,<br/>emulator-tests"]
-  checks --> deployStaging["deploy-staging<br/>deploy.yml"]
-  deployStaging --> deployProd["deploy-production<br/>deploy.yml"]
+  pr["Pull request<br/>tried on staging by hand"] --> checks["ci.yml: checks,<br/>emulator-tests"]
+  checks --> merge["Merge to main<br/>branch protection"]
+  merge --> deployStaging["release.yml: deploy-staging<br/>deploy.yml"]
+  deployStaging --> deployProd["release.yml: deploy-production<br/>deploy.yml"]
   deployStaging -- "pool github<br/>sa-bc-github-deploy-dev" --> stagingHooks["build-hosting.ts<br/>--mode staging"]
   stagingHooks --> staging["vs-bible-center-dev<br/>vs-bible-center-dev.web.app"]
   deployProd -- "pool github<br/>sa-bc-github-deploy-prod" --> prodHooks["check-release.ts<br/>build-hosting.ts<br/>--mode production"]
@@ -953,4 +953,4 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
 | [Bookmark Collections](#bookmark-collections), deleting one | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `firestore.rules` | Built |
 | [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
-| [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |
+| [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |
