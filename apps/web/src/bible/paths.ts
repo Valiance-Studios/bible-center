@@ -21,5 +21,5 @@ export function memorizePath(reference: VerseReference, mode?: string): string {
   return `${MEMORIZE_PRACTICE_PATH}?${search.toString()}`;
 }
 
-/** Where the reader opens when no chapter is named, and where an unknown chapter leads. */
+/** Where the reader opens for someone who has not read anything in this browser yet. */
 export const READER_START_PATH = '/read/genesis/1';

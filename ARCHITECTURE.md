@@ -210,12 +210,17 @@ Translations are interchangeable behind one interface. The reader never knows wh
 
 ```mermaid
 flowchart TD
+  read["/read<br/>ContinueReading"] -- "last chapter, or Genesis 1" --> reader
+  reader -- "saveLastReading" --> saved[("localStorage<br/>bible-center-last-reading")]
+  saved -- "lastReading" --> read
   build["scripts/build-bible-data.ts"] --> files["apps/web/public/bible/translation/book/chapter.json"]
   reader["ReaderPage"] --> interface["TranslationProvider<br/>apps/web/src/bible/translations.ts"]
   reader -- "selected verse" --> words["WordStudy<br/>see Original Languages"]
   interface --> staticProvider["staticTranslation<br/>BSB, KJV"]
   staticProvider --> files
 ```
+
+`ReaderPage` saves each chapter it opens in `localStorage` through `apps/web/src/bible/lastReading.ts`, in place of the one before, and `/read` goes back to it. It is kept by chapter, not verse, and in the browser only, signed in or not, so it does not follow someone between devices.
 
 `scripts/build-bible-data.ts` downloads each source, checks that every chapter is present, and writes one JSON file per chapter. The output is committed, so a build needs no network and every change to the text is reviewable. It adds about 14 MB across 2,378 small files, marked as generated in `.gitattributes`. Run `npm run bible-data` only to change a source.
 
@@ -705,7 +710,7 @@ Reviewers and admins have an entry in `roles/{lowercase email}` holding their `r
 ```mermaid
 flowchart LR
   entry[("roles/email<br/>reviewers and admins")] --> getAccess["getAccess<br/>auth store role"]
-  getAccess --> links["useAccountLinks<br/>account and phone menus"]
+  getAccess --> links["useAccountLinks<br/>account menu"]
   getAccess --> gate["RoleGate"]
   gate -- "canReview" --> review["ReviewPage<br/>useReviewQueue"]
   gate -- "isAdmin" --> people["PeoplePage<br/>usePeople"]
@@ -790,7 +795,7 @@ sequenceDiagram
 
 ### Account Deletion
 
-Anyone signed in can delete their account from the account menu or the phone menu, as the privacy policy at `/privacy` (`PrivacyPage`, linked from the footer, the phone menu, the account menu and the register screen) promises. `DeleteAccountDialog` lists what goes and what stays, and asks the person to type "delete". It calls the `deleteAccount` function, then signs out, and the home page says the account is gone.
+Anyone signed in can delete their account from the account menu, as the privacy policy at `/privacy` (`PrivacyPage`, linked from the footer and the register screen) promises. `DeleteAccountDialog` lists what goes and what stays, and asks the person to type "delete". It calls the `deleteAccount` function, then signs out, and the home page says the account is gone.
 
 - **What goes:** `deleteAccount` in `apps/functions` takes away the account's upvotes with their counts and deletes its reports (shared with [blocking](#blocking) in `userContent.ts`), then deletes `users/{uid}` with its annotations, bookmark collections and memory list, its `blockedUsers` entry, and its `roles` entry, then the account itself. The account goes last, so a failure partway leaves the person signed in to try again.
 - **What stays:** the verses it added and the topics it started, which others may have upvoted or added to, with `createdBy` removed (`unlinkAddedContent`), so nothing links them to the person.
@@ -931,7 +936,7 @@ Before finishing a change, check whether it touches a source below, and update t
 | Diagram | Sources | State |
 | --- | --- | --- |
 | [System Overview](#system-overview) | `firebase.json`, `apps/web/src/firebase/`, `apps/functions/` | Partly built |
-| [Reading Flow](#reading-flow) | `apps/web/src/pages/ReaderPage.tsx`, `apps/web/src/bible/translations.ts`, `scripts/build-bible-data.ts` | Built |
+| [Reading Flow](#reading-flow) | `apps/web/src/pages/ReaderPage.tsx`, `apps/web/src/bible/lastReading.ts`, `apps/web/src/components/reader/ContinueReading.tsx`, `apps/web/src/bible/translations.ts`, `scripts/build-bible-data.ts` | Built |
 | [Search](#search) | `apps/web/src/pages/SearchPage.tsx`, `packages/core/src/references.ts`, `apps/web/src/bible/phraseSearch.ts`, `scripts/build-bible-data.ts` | Built |
 | [Annotations](#annotations), data model, selection and pages | `firestore.rules`, `packages/core/src/annotations.ts`, `packages/core/src/collections.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/components/reader/ChapterVerses.tsx`, `apps/web/src/firebase/settings.ts`, `firestore.indexes.json`, `apps/web/src/components/annotationQueryKeys.ts`, `apps/web/src/components/myVerses/`, `apps/web/src/pages/MyVersesPage.tsx` | Built |
 | [Memorization](#memorization), flow and data model | `packages/core/src/memorize.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/components/memorize/`, `apps/web/src/pages/MemorizePage.tsx`, `apps/web/src/pages/MemorizePracticePage.tsx`, `firestore.rules` | Built |

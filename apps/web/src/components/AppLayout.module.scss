@@ -58,21 +58,6 @@ $phone-width: 900px;
   cursor: pointer;
 }
 
-.themeLabelled {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--bc-ink);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
 .avatar {
   width: 44px;
   height: 44px;

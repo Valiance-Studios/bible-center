@@ -3,7 +3,7 @@ import {SUPPORT_EMAIL} from '@/components/SupportContact';
 import classes from './PrivacyPage.module.scss';
 
 /** When this policy last changed. Change it with any change to the text below. */
-const LAST_UPDATED = 'November 16, 2026';
+const LAST_UPDATED = 'December 14, 2026';
 
 /** The minimum age to create an account, as the register screen says too. */
 export const MINIMUM_AGE = 13;
@@ -16,9 +16,9 @@ export function PrivacyPage() {
       <h1 className={classes.title}>Privacy policy</h1>
       <p className={classes.updated}>{`Last updated ${LAST_UPDATED}`}</p>
       <p className={classes.summary}>
-        Reading and searching need no account, and nothing about them is stored. With an account, Bible Center keeps
-        only what it needs to save your verses and your part in topics. There are no ads, no tracking and nothing is
-        sold.
+        Reading and searching need no account, and nothing about them is stored except the last chapter you opened,
+        which stays in your browser. With an account, Bible Center keeps only what it needs to save your verses and your
+        part in topics. There are no ads, no tracking and nothing is sold.
       </p>
 
       <h2>What is kept, and why</h2>
@@ -45,7 +45,7 @@ export function PrivacyPage() {
         </li>
         <li>
           <strong>On your device:</strong>
-          {' your translation and light or dark mode, kept in your browser.'}
+          {' your translation, light or dark mode and the last chapter you opened, kept in your browser.'}
         </li>
       </ul>
 

@@ -14,6 +14,7 @@ import {
 import {Alert, Button, Drawer, Loader, NativeSelect} from '@mantine/core';
 import {useMediaQuery} from '@mantine/hooks';
 import {ArrowIcon} from '@/components/ArrowIcon';
+import {saveLastReading} from '@/bible/lastReading';
 import {chapterPath} from '@/bible/paths';
 import {chapterQuery} from '@/bible/queries';
 import {findTranslation} from '@/bible/translations';
@@ -88,6 +89,9 @@ function Chapter({reference}: {reference: ChapterRef}) {
       }
     />
   );
+
+  // Where Read opens next time.
+  useEffect(() => saveLastReading({book, chapter}), [book, chapter]);
 
   // A link to a verse, as from search results. The text loads after navigation, so scroll once it is there.
   useEffect(() => {
