@@ -2,6 +2,7 @@ import type {DeleteCollectionRequest, DeleteCollectionResult} from '@bible-cente
 import type {AccountHolder} from './caller.ts';
 
 import {HttpsError} from 'firebase-functions/v2/https';
+import {lowered} from './counts.ts';
 import {db} from './firebase.ts';
 
 /** Bookmarks deleted in one transaction. Firestore takes up to 500 writes in one, and the user's record is one more. */
@@ -19,11 +20,6 @@ export function parseDeleteCollectionRequest(data: unknown): DeleteCollectionReq
   }
 
   return {collectionId};
-}
-
-/** A count lowered by `by`, never below 0, as for documents made before counts. */
-function lowered(count: unknown, by: number): number {
-  return typeof count === 'number' ? Math.max(0, count - by) : 0;
 }
 
 /**

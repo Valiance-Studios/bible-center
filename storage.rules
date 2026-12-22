@@ -1,0 +1,40 @@
+rules_version = '2';
+
+// Cloud Storage holds only the photos on boards, at `boards/{boardId}/{itemId}` (photoPath in
+// packages/core/src/boards.ts). Everything else is denied. The board and its items in Firestore say who may reach a
+// photo and how large it may be, so these rules read them (firestore.rules keeps them).
+service firebase.storage {
+  match /b/{bucket}/o {
+    function board(boardId) {
+      return firestore.get(/databases/(default)/documents/boards/$(boardId));
+    }
+
+    function isVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerOf(boardId) {
+      return isVerified() && board(boardId).data.ownerId == request.auth.uid;
+    }
+
+    // As canWrite in firestore.rules: an account an admin blocked saves nothing.
+    function isBlocked() {
+      return firestore.exists(/databases/(default)/documents/blockedUsers/$(request.auth.uid));
+    }
+
+    match /boards/{boardId}/{itemId} {
+      allow read: if isOwnerOf(boardId);
+
+      // A photo's item, with its size reserved and its type, is created before its file, which can be no larger and
+      // must be that type. Replacing a photo reserves its new size first.
+      allow create, update: if isOwnerOf(boardId)
+        && !isBlocked()
+        && firestore.get(/databases/(default)/documents/boards/$(boardId)/items/$(itemId)).data.kind == 'photo'
+        && request.resource.size <= firestore.get(/databases/(default)/documents/boards/$(boardId)/items/$(itemId)).data.bytes
+        && request.resource.contentType == firestore.get(/databases/(default)/documents/boards/$(boardId)/items/$(itemId)).data.contentType;
+
+      // The app deletes a photo's file after its item. The deleteBoard and deleteAccount functions use the Admin SDK.
+      allow delete: if isOwnerOf(boardId) && !isBlocked();
+    }
+  }
+}

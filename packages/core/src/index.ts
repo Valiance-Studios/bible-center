@@ -12,6 +12,24 @@ export type {
   VerseSpan,
 } from './annotations';
 export type {
+  Board,
+  BoardItem,
+  BoardItemContent,
+  BoardItemKind,
+  CarouselContent,
+  CarouselItemContent,
+  CarouselSlot,
+  DeleteBoardRequest,
+  DeleteBoardResult,
+  ItemPlacement,
+  PhotoContent,
+  PhotoType,
+  TextContent,
+  VerseContent,
+  VideoContent,
+  VideoProvider,
+} from './boards';
+export type {
   BookmarkCollection,
   BookmarkSavePlan,
   DeleteCollectionRequest,
@@ -53,6 +71,19 @@ export {
   spansOverlap,
   verseIdIn,
 } from './annotations';
+export {
+  BOARD_ITEM_KINDS,
+  BOARD_LIMITS,
+  BOARD_TEXT_LIMITS,
+  isBoardTitle,
+  isTag,
+  normalizeBoardTitle,
+  normalizeTag,
+  PHOTO_TYPES,
+  photoPath,
+  VIDEO_ID_PATTERNS,
+  VIDEO_PROVIDERS,
+} from './boards';
 export {
   COLLECTION_NAME_MAX_LENGTH,
   collectionsHolding,

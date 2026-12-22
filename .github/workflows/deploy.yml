@@ -51,4 +51,4 @@ jobs:
 
       # The same checks and builds as a deploy from a laptop: firebase.json's predeploy hooks run check-release.ts
       # and build-hosting.ts. Removing a function needs a deploy by hand, since it asks first.
-      - run: npx firebase deploy --project ${{ inputs.project }} --only hosting,firestore,functions --non-interactive
+      - run: npx firebase deploy --project ${{ inputs.project }} --only hosting,firestore,storage,functions --non-interactive
