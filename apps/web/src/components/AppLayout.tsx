@@ -2,6 +2,8 @@ import {useState} from 'react';
 import {Link, Outlet, ScrollRestoration, useMatch} from 'react-router';
 import {BIBLE_BOOKS, BIBLE_SECTIONS} from '@bible-center/core';
 import {chapterPath} from '@/bible/paths';
+import {BOARDS_PATH} from '@/components/boards/boardPaths';
+import {useAuthStore} from '@/stores/auth';
 import {AboutDialog} from './AboutDialog';
 import {DeleteAccountDialog} from './account/DeleteAccountDialog';
 import {AccountMenu} from './AccountMenu';
@@ -23,6 +25,7 @@ export function AppLayout() {
   const [deleteOpened, setDeleteOpened] = useState(false);
   const readerMatch = useMatch('/read/:book/:chapter');
   const currentSection = BIBLE_BOOKS.find((book) => book.slug === readerMatch?.params.book)?.section;
+  const isSignedIn = useAuthStore((state) => state.status === 'allowed');
 
   return (
     <div className={classes.app}>
@@ -58,6 +61,11 @@ export function AppLayout() {
         <Link className={classes.navLink} to="/memorize">
           Memorize
         </Link>
+        {isSignedIn && (
+          <Link className={classes.navLink} to={BOARDS_PATH}>
+            Boards
+          </Link>
+        )}
         <ThemeToggle />
         <AccountMenu onDeleteAccount={() => setDeleteOpened(true)} />
       </header>

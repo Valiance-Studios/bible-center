@@ -179,6 +179,7 @@ export interface SeedUserRecord {
   createdAt?: Date;
   annotationCount?: number;
   memoryVerseCount?: number;
+  boardCount?: number;
   lastReportAt?: Date;
   lastTopicAt?: Date;
 }

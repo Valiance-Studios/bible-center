@@ -14,7 +14,7 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Design mockups for V1 | Approved |
 | Highlight colors and bookmark collections | Released (#46, #48), with their data migrated in both projects |
 | Simpler collection controls on My verses | Released (#51) |
-| Boards | In progress. Design and mockups approved; the data, rules and `deleteBoard` are built, the pages are next. See [Boards](#boards) |
+| Boards | In progress. The data, rules, `deleteBoard` and the Boards page are built; the board itself is next. See [Boards](#boards) |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
 
@@ -31,7 +31,7 @@ Last updated December 14, 2026.
 
 V1 is complete. Build what comes after it one branch at a time, from `main` or from the latest unmerged branch, in this order:
 
-1. **Boards;** see [Boards](#boards). The design and its mockups, under "Boards" on the canvas, are approved. They are built in four branches: the data and rules (done), the Boards page, the board with text, verses, the item form and search, then photos, videos, carousels and the phone layout.
+1. **Boards;** see [Boards](#boards). The design and its mockups, under "Boards" on the canvas, are approved. They are built in four branches: the data and rules (released), the Boards page (`feature/boards-page`), the board with text, verses, the item form and search, then photos, videos, carousels and the phone layout. The board's branch starts from `feature/boards-page`, and its pull request targets that branch, so the Boards page reaches production only with a board to open.
 2. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
 
 Later, if there is demand: plugins, and embeddings for search by meaning.
@@ -572,9 +572,9 @@ Estimated cost at the time of the decision is about $0.03 per new topic ($4 / $2
 
 ## Boards
 
-Settled with the owner on December 21, 2026; the approved mockups under "Boards" on the canvas show it. The data, its rules and `deleteBoard` are built; the pages are not yet.
+Settled with the owner on December 21, 2026; the approved mockups under "Boards" on the canvas show it. The data, its rules, `deleteBoard` and the Boards page are built; the board itself is not yet.
 
-- **Pages (planned):** `/boards`, linked as Boards from the app bar and phone menu for signed-in users, lists a user's boards as cards with a preview, item count and last edit, to open, create, rename or delete (after a confirmation). A board (`/boards/:id`) fills the window under its own bar: Back to boards, the title, search, the translation for its verses, and Add item.
+- **Pages:** `/boards` (`BoardsPage`), linked as Boards from the app bar and phone menu for signed-in users, lists a user's boards, most recently edited first, as cards with a preview, item count and last edit, to open, create, rename or delete (after a confirmation that counts the items and photos going with it). Each card's preview will draw up to about 20 of its board's items, read when the card is shown, rather than a summary kept on the board, which every edit would have to write and the rules check. A board (`/boards/:id`, planned) fills the window under its own bar: Back to boards, the title, search, the translation for its verses, and Add item.
 - **The canvas (planned):** drag empty space to pan, and zoom with the buttons, Ctrl or ⌘ and the scroll wheel, or pinching. Items are moved and resized freely and may overlap, with Bring to front. New items appear in the middle of the view. There is no grid snapping, rotation, arrows between items or minimap. Keyboards reach each item by Tab, move it with the arrow keys and resize it with Shift and the arrow keys. Phones can edit too.
 - **Items:** photos (JPEG, PNG or WebP, with required alt text and an optional caption), videos from YouTube (through `youtube-nocookie.com`), Vimeo or Facebook (with nothing loaded from them until Play is pressed), plain text in one of the five highlight colors, verses (one verse or a range in one chapter, readable on the board, stored as a reference and shown in the board's selected translation, so no Bible text is stored), and carousels. A carousel has a title and one or more photos, videos, text or verses, without carousels inside carousels. A video keeps only its provider and its id there, which the rules check against `VIDEO_ID_PATTERNS`, so no saved value can point an embed anywhere else.
 - **Tags and search:** each item, including each item in a carousel, can have up to 10 tags, lowercase and without `|` (`normalizeTag`), with suggestions from the tags already on the board. Search covers the current board: tags, text, captions, verse references and carousel titles.
@@ -1056,6 +1056,6 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
 | [Bookmark Collections](#bookmark-collections), deleting one | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `firestore.rules` | Built |
-| [Boards](#boards): [data model and adding a photo](#board-data), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts` | Data, rules and deleting built; pages planned |
+| [Boards](#boards): [data model and adding a photo](#board-data), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx` | Data, rules, deleting and the Boards page built; the board planned |
 | [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `packages/core/src/boards.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
 | [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |

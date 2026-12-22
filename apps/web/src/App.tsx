@@ -4,7 +4,9 @@ import {createBrowserRouter, Navigate, RouterProvider} from 'react-router';
 import {MantineProvider} from '@mantine/core';
 import {MEMORIZE_PRACTICE_PATH} from '@/bible/paths';
 import {AppLayout} from '@/components/AppLayout';
+import {BOARDS_PATH} from '@/components/boards/boardPaths';
 import {ContinueReading} from '@/components/reader/ContinueReading';
+import {BoardsPage} from '@/pages/BoardsPage';
 import {HomePage} from '@/pages/HomePage';
 import {MemorizePage} from '@/pages/MemorizePage';
 import {MemorizePracticePage} from '@/pages/MemorizePracticePage';
@@ -34,6 +36,7 @@ const router = createBrowserRouter([
       {path: '/memorize', element: <MemorizePage />},
       {path: MEMORIZE_PRACTICE_PATH, element: <MemorizePracticePage />},
       {path: '/my-verses', element: <MyVersesPage />},
+      {path: BOARDS_PATH, element: <BoardsPage />},
       {path: '/review', element: <ReviewPage />},
       {path: '/people', element: <PeoplePage />},
       {path: '/privacy', element: <PrivacyPage />},
