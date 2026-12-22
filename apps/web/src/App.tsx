@@ -4,8 +4,9 @@ import {createBrowserRouter, Navigate, RouterProvider} from 'react-router';
 import {MantineProvider} from '@mantine/core';
 import {MEMORIZE_PRACTICE_PATH} from '@/bible/paths';
 import {AppLayout} from '@/components/AppLayout';
-import {BOARDS_PATH} from '@/components/boards/boardPaths';
+import {BOARD_PATH, BOARDS_PATH} from '@/components/boards/boardPaths';
 import {ContinueReading} from '@/components/reader/ContinueReading';
+import {BoardPage} from '@/pages/BoardPage';
 import {BoardsPage} from '@/pages/BoardsPage';
 import {HomePage} from '@/pages/HomePage';
 import {MemorizePage} from '@/pages/MemorizePage';
@@ -42,6 +43,8 @@ const router = createBrowserRouter([
       {path: '/privacy', element: <PrivacyPage />},
     ],
   },
+  // A board fills the window under its own bar, in place of the app's.
+  {path: BOARD_PATH, element: <BoardPage />},
   {path: '/sign-in', element: <SignInPage />},
   {path: '*', element: <Navigate to="/" replace />},
 ]);

@@ -1,9 +1,13 @@
 import type {BoardSummary} from '@/firebase/boards';
 
 import {Link} from 'react-router';
+import {useQuery} from '@tanstack/react-query';
 import {ActionIcon, Menu} from '@mantine/core';
+import {listPreviewItems} from '@/firebase/boardItems';
 import {boardPath} from './boardPaths';
 import {editedOn, itemCount} from './boardWords';
+import {previewBlocks} from './previewBlocks';
+import {tintClass} from './tints';
 import classes from './Boards.module.scss';
 
 interface BoardCardProps {
@@ -24,9 +28,31 @@ const MoreIcon = (
 
 /** One board on the Boards page. The whole card opens it. */
 export function BoardCard({board, now, onRename, onDelete}: BoardCardProps) {
+  // A few items are read for the picture, as the card is shown. Without them it is blank paper.
+  const preview = useQuery({
+    queryKey: ['boardPreview', board.id],
+    queryFn: () => listPreviewItems(board.id),
+    enabled: board.itemCount > 0,
+    staleTime: 0,
+  });
+  const blocks = board.itemCount > 0 ? previewBlocks(preview.data ?? []) : [];
+
   return (
     <article className={classes.card}>
-      <div className={classes.cardPreview} aria-hidden="true" />
+      <div className={classes.cardPreview} aria-hidden="true">
+        {blocks.map((block) => (
+          <span
+            key={block.id}
+            className={[classes.block, block.look === 'paper' ? classes.paperBlock : tintClass(block.look)].join(' ')}
+            style={{
+              left: `${block.left}%`,
+              top: `${block.top}%`,
+              width: `${block.width}%`,
+              height: `${block.height}%`,
+            }}
+          />
+        ))}
+      </div>
       <div className={classes.cardBody}>
         <div className={classes.cardText}>
           <Link className={classes.cardTitle} to={boardPath(board.id)}>

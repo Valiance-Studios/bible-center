@@ -1,0 +1,114 @@
+import type {PlacedItem} from '@/firebase/boardItems';
+
+import {useState} from 'react';
+import {CloseButton, Popover, TextInput, UnstyledButton} from '@mantine/core';
+import {itemCount} from './boardWords';
+import {ITEM_KIND_NAMES, itemSummary, searchItems, searchTerm} from './itemWords';
+import classes from './Board.module.scss';
+
+interface BoardSearchProps {
+  items: readonly PlacedItem[];
+  /** Jumps to the item chosen from the results. */
+  onPick: (item: PlacedItem) => void;
+}
+
+const SearchIcon = (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </svg>
+);
+
+/** Searches this board's tags, text and references, listing what matches to jump to. */
+export function BoardSearch({items, onPick}: BoardSearchProps) {
+  const [query, setQuery] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+  const term = searchTerm(query);
+  const results = searchItems(items, query);
+
+  function clear() {
+    setQuery('');
+    setIsOpen(false);
+  }
+
+  return (
+    <div className={classes.search} role="search">
+      <Popover
+        opened={isOpen && term.length > 0}
+        onChange={setIsOpen}
+        position="bottom"
+        width="target"
+        trapFocus={false}
+      >
+        <Popover.Target>
+          <TextInput
+            type="search"
+            size="md"
+            radius="xl"
+            aria-label="Search this board"
+            placeholder="Search tags and text"
+            leftSection={SearchIcon}
+            rightSection={query && <CloseButton aria-label="Clear search" onClick={clear} />}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.currentTarget.value);
+              setIsOpen(true);
+            }}
+            onFocus={() => setIsOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                clear();
+              }
+            }}
+          />
+        </Popover.Target>
+        <Popover.Dropdown className={classes.results}>
+          {/* Mantine names the dropdown after the search box, which holds the search itself. */}
+          <div role="region" aria-label="Search results">
+            <p className={classes.resultsHead} role="status">
+              {itemCount(results.length)}
+            </p>
+            {results.map((item) => (
+              <UnstyledButton
+                key={item.id}
+                className={classes.result}
+                onClick={() => {
+                  setIsOpen(false);
+                  onPick(item);
+                }}
+              >
+                <span className={classes.resultKind}>{ITEM_KIND_NAMES[item.kind]}</span>
+                <span className={item.kind === 'verse' ? classes.resultReference : classes.resultMain}>
+                  {itemSummary(item)}
+                </span>
+                {item.tags.length > 0 && (
+                  <span className={classes.resultTags}>
+                    {item.tags.map((tag) => (
+                      <span key={tag} className={tag.includes(term) ? classes.matchedTag : classes.tag}>
+                        {tag}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </UnstyledButton>
+            ))}
+            {results.length === 0 && (
+              <p className={classes.noResults}>
+                Nothing on this board matches “{query.trim()}”. Search looks at tags, text and verse references.
+              </p>
+            )}
+          </div>
+        </Popover.Dropdown>
+      </Popover>
+    </div>
+  );
+}
