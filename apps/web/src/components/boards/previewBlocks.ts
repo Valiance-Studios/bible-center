@@ -1,0 +1,51 @@
+import type {HighlightColor} from '@bible-center/core';
+import type {PlacedItem} from '@/firebase/boardItems';
+
+/** One item drawn on a board's card, in percent of the preview, with what to paint it. */
+export interface PreviewBlock {
+  id: string;
+  /** A note's color, or paper for a verse. */
+  look: HighlightColor | 'paper';
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** The share of the preview left clear around the items, on each side. */
+const MARGIN = 6;
+
+/** The preview's shape, width over height, as its card draws it. */
+const PREVIEW_RATIO = 16 / 10;
+
+/**
+ * The items as small blocks on a board's card: all of them fitted into the preview, keeping their shapes and
+ * where they sit, and centered.
+ */
+export function previewBlocks(items: readonly PlacedItem[]): PreviewBlock[] {
+  if (items.length === 0) {
+    return [];
+  }
+
+  const left = Math.min(...items.map(({x}) => x));
+  const top = Math.min(...items.map(({y}) => y));
+  const width = Math.max(...items.map(({x, w}) => x + w)) - left;
+  const height = Math.max(...items.map(({y, h}) => y + h)) - top;
+  const room = 100 - 2 * MARGIN;
+  // Percent across per board pixel; down the preview, one percent is shorter by its ratio.
+  const scale = Math.min(room / width, room / (height * PREVIEW_RATIO));
+  const offsetX = (100 - width * scale) / 2;
+  const offsetY = (100 - height * scale * PREVIEW_RATIO) / 2;
+  const round = (value: number) => Math.round(value * 10) / 10;
+
+  return [...items]
+    .sort((a, b) => a.z - b.z)
+    .map((item) => ({
+      id: item.id,
+      look: item.kind === 'text' ? item.color : 'paper',
+      left: round(offsetX + (item.x - left) * scale),
+      top: round(offsetY + (item.y - top) * scale * PREVIEW_RATIO),
+      width: round(item.w * scale),
+      height: round(item.h * scale * PREVIEW_RATIO),
+    }));
+}

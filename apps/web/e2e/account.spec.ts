@@ -86,7 +86,7 @@ test.describe('on a phone', () => {
 
     const phoneMenu = page.getByRole('dialog', {name: 'Bible Center'});
 
-    await expect(phoneMenu.getByRole('link')).toHaveText(['Search', 'Read', 'Topics', 'Memorize']);
+    await expect(phoneMenu.getByRole('link')).toHaveText(['Search', 'Read', 'Topics', 'Memorize', 'Boards']);
     await expect(phoneMenu.getByRole('button', {name: 'Delete account'})).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(phoneMenu).toBeHidden();
