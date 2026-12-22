@@ -4,6 +4,7 @@ import {
   collection,
   doc,
   getCountFromServer,
+  getDocFromServer,
   orderBy,
   query,
   runTransaction,
@@ -13,6 +14,7 @@ import {
   where,
 } from 'firebase/firestore';
 
+import {FirebaseError} from 'firebase/app';
 import {httpsCallable} from 'firebase/functions';
 import {functions} from './functions';
 import {db} from './index';
@@ -25,11 +27,11 @@ export interface BoardSummary extends Board {
 }
 
 /** Mirrors `boards/{boardId}` in `firestore.rules`. */
-function boardsCollection() {
+export function boardsCollection() {
   return collection(db, 'boards');
 }
 
-function itemsOf(boardId: string) {
+export function itemsOf(boardId: string) {
   return collection(db, 'boards', boardId, 'items');
 }
 
@@ -50,6 +52,29 @@ export async function listBoards(uid: string): Promise<BoardSummary[]> {
       updatedAt: updatedAt instanceof Timestamp ? updatedAt.toDate() : new Date(),
     };
   });
+}
+
+/** One of the user's boards, or null if there is none by this id that they can open. */
+export async function getBoard(boardId: string): Promise<Board | null> {
+  try {
+    const snapshot = await getDocFromServer(doc(boardsCollection(), boardId));
+
+    return snapshot.exists()
+      ? {
+          id: snapshot.id,
+          ownerId: String(snapshot.get('ownerId')),
+          title: String(snapshot.get('title')),
+          itemCount: Number(snapshot.get('itemCount')),
+        }
+      : null;
+  } catch (error) {
+    // The rules answer someone else's board as refused, which the page shows as missing.
+    if (error instanceof FirebaseError && error.code === 'permission-denied') {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
 /** Adds an empty board, counting it on the user's record. Rejects with `WriteLimitError` once they have as many as allowed. */

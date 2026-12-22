@@ -367,3 +367,18 @@ export async function addMemoryVerses(uid: string, verses: SeedMemoryVerse[]): P
     }),
   );
 }
+
+/** Where an item sits on a board and how large it is, as saved. */
+export async function savedPlacement(
+  boardId: string,
+  itemId: string,
+): Promise<{x: number; y: number; w: number; h: number}> {
+  const document = (await request(
+    documentsUrl(`boards/${boardId}/items/${itemId}`),
+    {headers: ADMIN_HEADERS},
+    `read item ${itemId}`,
+  )) as {fields: Record<string, {integerValue?: string}>};
+  const number = (name: string) => Number(document.fields[name]?.integerValue);
+
+  return {x: number('x'), y: number('y'), w: number('w'), h: number('h')};
+}

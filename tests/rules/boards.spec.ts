@@ -295,6 +295,22 @@ describe('board items', () => {
     await assertFails(updateDoc(note, {x: 500}));
   });
 
+  it('marks the board edited in the same write as an item changes, as the board page does', async () => {
+    const db = dbFor(ALICE);
+    const batch = writeBatch(db);
+
+    batch.update(doc(itemsOf(db, 'psalm'), 'note'), {x: 120, y: 40, w: 300, h: 200, updatedAt: serverTimestamp()});
+    batch.update(doc(boardsOf(db), 'psalm'), {updatedAt: serverTimestamp()});
+    await assertSucceeds(batch.commit());
+
+    // The count cannot ride along with an edit.
+    const counted = writeBatch(db);
+
+    counted.update(doc(itemsOf(db, 'psalm'), 'note'), {x: 140, updatedAt: serverTimestamp()});
+    counted.update(doc(boardsOf(db), 'psalm'), {itemCount: 4, updatedAt: serverTimestamp()});
+    await assertFails(counted.commit());
+  });
+
   it('lets a blocked account read its boards but change nothing', async () => {
     const db = dbFor(NEWT);
 
