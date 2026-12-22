@@ -24,7 +24,7 @@ export function AboutDialog({opened, onClose}: AboutDialogProps) {
       </p>
       <p>
         Anyone can read, search, study and practice without an account. Signing in, free for anyone with an email
-        address, adds highlights, bookmarks, notes, a memory list and voting on topics.
+        address, adds highlights, bookmarks, notes, a memory list, boards and voting on topics.
       </p>
 
       <h2 className={classes.heading}>Translations</h2>
