@@ -34,7 +34,7 @@ The deploy jobs have no stored key. Each project trusts GitHub through Workload 
 | Role | For |
 | --- | --- |
 | Firebase Hosting Admin (`roles/firebasehosting.admin`) | Hosting |
-| Firebase Rules Admin (`roles/firebaserules.admin`) | Firestore rules |
+| Firebase Rules Admin (`roles/firebaserules.admin`) | Firestore and Cloud Storage rules |
 | Cloud Datastore Index Admin (`roles/datastore.indexAdmin`) | Firestore indexes |
 | Cloud Functions Developer (`roles/cloudfunctions.developer`) | Functions |
 | Service Account User (`roles/iam.serviceAccountUser`) on each function's account only | Running functions as their own accounts |
@@ -78,7 +78,7 @@ for role in roles/firebasehosting.admin roles/firebaserules.admin roles/datastor
     roles/cloudfunctions.developer roles/serviceusage.serviceUsageConsumer roles/firebase.viewer; do
   gcloud projects add-iam-policy-binding $PROJECT --member "serviceAccount:$DEPLOY" --role $role --condition None
 done
-for fn in block-account delete-account delete-collection check-signup-email; do
+for fn in block-account delete-account delete-collection delete-board check-signup-email; do
   gcloud iam service-accounts add-iam-policy-binding sa-bc-$fn-$ENV@$PROJECT.iam.gserviceaccount.com --project $PROJECT \
     --member "serviceAccount:$DEPLOY" --role roles/iam.serviceAccountUser
 done
@@ -98,16 +98,16 @@ For trying a branch on staging, or when an automatic release cannot run.
 
 | Command | Deploys |
 | --- | --- |
-| `npm run deploy:staging` | Hosting, Firestore rules and indexes, and Cloud Functions to staging |
+| `npm run deploy:staging` | Hosting, Firestore rules and indexes, Cloud Storage rules, and Cloud Functions to staging |
 | `npm run deploy:production` | The same to production, from a clean checkout of `main` as it is on GitHub |
 
-To deploy only part, add `-- --only` with the parts, which replaces the script's own list: for example `npm run deploy:staging -- --only firestore` for the rules and indexes, or `-- --only hosting` or `-- --only functions`. Each function needs its service account before its first deploy; see [Cloud Functions](#cloud-functions).
+To deploy only part, add `-- --only` with the parts, which replaces the script's own list: for example `npm run deploy:staging -- --only firestore` for the rules and indexes, or `-- --only storage`, `-- --only hosting` or `-- --only functions`. Each function needs its service account before its first deploy; see [Cloud Functions](#cloud-functions).
 
 Deploy Firestore rules and indexes along with any feature that changes them, or the live site's writes or queries will be rejected. The full deploy covers both. New indexes take a few minutes to build after deploying.
 
 Every deploy runs these checks first, from the `predeploy` lists in `firebase.json`, so they apply however the deploy is started:
 
-- **`scripts/check-release.ts`**, for Hosting, Firestore and Functions: refuses a production deploy with uncommitted changes, or from any commit other than `origin/main`, which it fetches first. It does nothing for staging.
+- **`scripts/check-release.ts`**, for Hosting, Firestore, Storage and Functions: refuses a production deploy with uncommitted changes, or from any commit other than `origin/main`, which it fetches first. It does nothing for staging.
 - **`scripts/build-hosting.ts`**, for Hosting: builds the web app with the mode for the project being deployed to, after refusing a deploy whose env file is for another project, is missing Firebase config or the App Check site key, has an App Check debug token, or points at the emulators.
 
 **The Hosting check reads `apps/web/.env.<mode>.local` too, so a machine with a debug token in it cannot deploy that environment's Hosting.** Temporarily move the token out of the file. This is deliberate, since a build containing a registered debug token would let anyone pass App Check. Rules and functions deploys do not read it.
@@ -121,7 +121,7 @@ Each project's Firebase web API key is public by design, so restrict it in Googl
   - Production: `vs-bible-center.web.app/*` and `vs-bible-center-prod.firebaseapp.com/*`, and no `localhost`.
 
   The `firebaseapp.com` entry is the value of `VITE_FIREBASE_AUTH_DOMAIN`, and Google sign-in fails without it, since its popup calls Firebase from that domain.
-- **APIs:** at least Identity Toolkit, Token Service, Firestore and App Check.
+- **APIs:** at least Identity Toolkit, Token Service, Firestore, App Check and Cloud Storage for Firebase (`firebasestorage.googleapis.com`), which the photos on boards use.
 
 To check a referrer, request `https://identitytoolkit.googleapis.com/v1/projects?key=<key>` with a `Referer` header. A 200 means it is allowed and a 403 means it is blocked.
 
@@ -221,7 +221,7 @@ Each machine should have its own token. Delete a token from the console if it mi
 
 ### Enforcement
 
-In both projects, Cloud Firestore and Authentication are enforced, so their requests need a valid App Check token: from the deployed app, or from `localhost` with a registered [debug token](#debug-token). The emulators do not check it.
+In both projects, Cloud Firestore and Authentication are enforced, and Cloud Storage is from when its bucket is created (see [Cloud Storage](#cloud-storage)), so their requests need a valid App Check token: from the deployed app, or from `localhost` with a registered [debug token](#debug-token). The emulators do not check it.
 
 Callable Cloud Functions enforce App Check themselves, through their `enforceAppCheck` option, from the moment they are deployed; the app already sends the tokens. Before enforcing another console service, deploy the app that sends its tokens and confirm in the console's App Check metrics that its requests are verified. Enforcement is per service for the whole project, and each project hosts only this app.
 
@@ -234,8 +234,9 @@ The functions live in `apps/functions`. Each runs as its own service account, wi
 | Function | Service account | Roles |
 | --- | --- | --- |
 | `blockAccount` | `sa-bc-block-account-<env>` | Cloud Datastore User (`roles/datastore.user`), Firebase Authentication Viewer (`roles/firebaseauth.viewer`) |
-| `deleteAccount` | `sa-bc-delete-account-<env>` | Cloud Datastore User (`roles/datastore.user`), Firebase Authentication Admin (`roles/firebaseauth.admin`), since it deletes accounts |
+| `deleteAccount` | `sa-bc-delete-account-<env>` | Cloud Datastore User (`roles/datastore.user`), Firebase Authentication Admin (`roles/firebaseauth.admin`), since it deletes accounts, and Storage Object User (`roles/storage.objectUser`) on the project's bucket only, for the photos on its boards |
 | `deleteCollection` | `sa-bc-delete-collection-<env>` | Cloud Datastore User (`roles/datastore.user`): it reads the caller's block record and deletes their collection and its bookmarks |
+| `deleteBoard` | `sa-bc-delete-board-<env>` | Cloud Datastore User (`roles/datastore.user`), and Storage Object User (`roles/storage.objectUser`) on the project's bucket only: it deletes the caller's board, its items and its photos |
 | `checkSignUpEmail` | `sa-bc-check-signup-email-<env>` | None: it only checks the new account's email against a list it carries |
 
 Create each account in each project before the release that adds its function, with a Google Cloud login that can manage IAM in the project, and let the deploy account use it (see [How GitHub Signs In](#how-github-signs-in)):
@@ -264,8 +265,18 @@ create_function_account sa-bc-delete-account-$ENV deleteAccount \
 create_function_account sa-bc-delete-collection-$ENV deleteCollection \
   "Runs the deleteCollection Cloud Function: deletes one of a person's bookmark collections and its bookmarks." \
   roles/datastore.user
+create_function_account sa-bc-delete-board-$ENV deleteBoard \
+  "Runs the deleteBoard Cloud Function: deletes one of a person's boards with its items and photos." \
+  roles/datastore.user
 create_function_account sa-bc-check-signup-email-$ENV checkSignUpEmail \
   "Runs the checkSignUpEmail blocking function: turns away sign-ups from temporary email services."
+
+# Storage roles go on the photos' bucket alone, not the project (see Cloud Storage).
+BUCKET=gs://$PROJECT.firebasestorage.app
+for name in sa-bc-delete-board-$ENV sa-bc-delete-account-$ENV; do
+  gcloud storage buckets add-iam-policy-binding $BUCKET \
+    --member "serviceAccount:$name@$PROJECT.iam.gserviceaccount.com" --role roles/storage.objectUser
+done
 ```
 
 An account that already exists makes its `create` line fail harmlessly; the role grants still apply. A grant made just after its account is created can fail because the account is not visible yet, so run the script again if any grant fails, and check the result with `gcloud projects get-iam-policy $PROJECT`.
@@ -288,6 +299,27 @@ The Firebase CLI cannot choose a different build account. A dedicated one would 
 
 **Check that a new callable function is public** after its first deploy: called without signing in, it should answer 401 with `UNAUTHENTICATED`, not Cloud Run's 403. The CLI appears to make a callable public only when it creates it, so one whose first deploy failed partway stays closed. Grant `allUsers` the Cloud Run Invoker role (`roles/run.invoker`) on its service; the function still checks App Check and the caller itself.
 
+## Cloud Storage
+
+Each project's default bucket, `<project id>.firebasestorage.app` in `us-central1`, holds only the photos on boards. `us-central1` keeps it within Firebase's no-cost Storage allowance, and near Firestore in `nam5`. The bucket's location cannot change once it is created. Its name is `VITE_FIREBASE_STORAGE_BUCKET` in the mode's env file in `apps/web`. Both projects have theirs, with the setup below done on December 21, 2026.
+
+In each project:
+
+1. **Create the bucket** in the Firebase console under Storage, in `us-central1`, starting in production mode (everything denied until `storage.rules` deploys).
+2. **Let the Storage rules read Firestore.** `storage.rules` reads boards and their items with `firestore.get`, which needs Cloud Storage's service agent to hold the Firebase Rules Firestore Service Agent role. The Firebase CLI offers to grant it on the first deploy of such rules, but asks, which a release in GitHub Actions cannot answer, so grant it by hand once:
+
+   ```sh
+   NUMBER=$(gcloud projects describe $PROJECT --format='value(projectNumber)')
+
+   gcloud projects add-iam-policy-binding $PROJECT \
+     --member "serviceAccount:service-$NUMBER@gcp-sa-firebasestorage.iam.gserviceaccount.com" \
+     --role roles/firebaserules.firestoreServiceAgent --condition None
+   ```
+
+3. **Enforce App Check for Cloud Storage** under App Check > APIs. Nothing else uses the bucket, and the app starts App Check before any Storage request, so it can be enforced from the start.
+4. **Allow the API** on the web API key (see [API Key Restrictions](#api-key-restrictions)).
+5. **Grant the functions their Storage roles** on the bucket (see [Cloud Functions](#cloud-functions)).
+
 ## Setting Up a Project
 
 Everything a new project needs before its first deploy, in order. Production was set up this way; the sections above have the details.
@@ -295,15 +327,16 @@ Everything a new project needs before its first deploy, in order. Production was
 1. **Billing:** the Blaze plan, which Cloud Functions need, and a budget (see [Abuse Protections](#abuse-protections)).
 2. **Hosting:** the site. Add it to `.firebaserc` under `targets` as `app`, and the project to `scripts/environments.ts`.
 3. **Firestore:** create the `(default)` database in `nam5`, the same location as staging.
-4. **Authentication:** turn on Google and Email/Password sign-in, and add the site to Authentication > Settings > Authorized domains.
-5. **Identity Platform:** upgrade, then the password policy, reCAPTCHA for email and password, and two-step sign-in with authenticator apps (see [Identity Platform](#identity-platform)). Then email enumeration protection and the alerts (see [Abuse Protections](#abuse-protections)).
-6. **App Check:** the reCAPTCHA Enterprise key, the web app's registration, and the site key in the env file (see [App Check Setup](#app-check-setup)).
-7. **Web app config:** fill in the mode's env file in `apps/web` from Project settings > Your apps.
-8. **API key:** restrict it (see [API Key Restrictions](#api-key-restrictions)).
-9. **Cloud Functions:** turn on the APIs for Cloud Functions, Cloud Run, Cloud Build, Artifact Registry and Eventarc, create the service accounts, add `apps/functions/.env.<project id>`, and grant the build role (see [Cloud Functions](#cloud-functions)).
-10. **GitHub deploys:** the identity pool and deploy account (see [How GitHub Signs In](#how-github-signs-in)), and a deploy job in `release.yml`.
-11. **Deploy,** then make the first admin (see [Roles](#roles)), and enforce App Check for Firestore and Authentication once its metrics show verified requests (see [Enforcement](#enforcement)).
-12. **Try it on the site:** sign in with Google, register by email, set up two-step sign-in from the Review page, and register a `@mailinator.com` address to see it refused.
+4. **Cloud Storage:** the default bucket in `us-central1`, its service agent's role, and App Check enforcement (see [Cloud Storage](#cloud-storage)).
+5. **Authentication:** turn on Google and Email/Password sign-in, and add the site to Authentication > Settings > Authorized domains.
+6. **Identity Platform:** upgrade, then the password policy, reCAPTCHA for email and password, and two-step sign-in with authenticator apps (see [Identity Platform](#identity-platform)). Then email enumeration protection and the alerts (see [Abuse Protections](#abuse-protections)).
+7. **App Check:** the reCAPTCHA Enterprise key, the web app's registration, and the site key in the env file (see [App Check Setup](#app-check-setup)).
+8. **Web app config:** fill in the mode's env file in `apps/web` from Project settings > Your apps.
+9. **API key:** restrict it (see [API Key Restrictions](#api-key-restrictions)).
+10. **Cloud Functions:** turn on the APIs for Cloud Functions, Cloud Run, Cloud Build, Artifact Registry and Eventarc, create the service accounts, add `apps/functions/.env.<project id>`, and grant the build role (see [Cloud Functions](#cloud-functions)).
+11. **GitHub deploys:** the identity pool and deploy account (see [How GitHub Signs In](#how-github-signs-in)), and a deploy job in `release.yml`.
+12. **Deploy,** then make the first admin (see [Roles](#roles)), and enforce App Check for Firestore and Authentication once its metrics show verified requests (see [Enforcement](#enforcement)).
+13. **Try it on the site:** sign in with Google, register by email, set up two-step sign-in from the Review page, and register a `@mailinator.com` address to see it refused.
 
 ## Secrets
 

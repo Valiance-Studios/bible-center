@@ -1,5 +1,6 @@
 import type {RulesTestEnvironment} from '@firebase/rules-unit-testing';
 import type {DocumentReference, Firestore} from 'firebase/firestore';
+import type {FirebaseStorage} from 'firebase/storage';
 
 import {readFileSync} from 'node:fs';
 import {afterAll, beforeAll, beforeEach} from 'vite-plus/test';
@@ -27,7 +28,7 @@ export function emailOf(uid: string): string {
 let testEnv: RulesTestEnvironment;
 
 /**
- * Starts the rules against the Firestore emulator for this file's tests. Before each test the database is
+ * Starts the rules against the Firestore and Storage emulators for this file's tests. Before each test both are
  * cleared, Rita is made a reviewer and Ada an admin, and `seed` writes anything else with the rules turned off.
  * Anyone signed in with a verified email is a member.
  */
@@ -40,6 +41,11 @@ export function useRulesTestEnvironment(seed: (db: Firestore) => Promise<void> =
         host: '127.0.0.1',
         port: 8080,
       },
+      storage: {
+        rules: readFileSync('storage.rules', 'utf8'),
+        host: '127.0.0.1',
+        port: 9199,
+      },
     });
   });
 
@@ -49,6 +55,7 @@ export function useRulesTestEnvironment(seed: (db: Firestore) => Promise<void> =
 
   beforeEach(async () => {
     await testEnv.clearFirestore();
+    await testEnv.clearStorage();
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore() as unknown as Firestore;
 
@@ -70,6 +77,15 @@ export function dbFor(uid: string | null, emailVerified = true, secondFactor = t
     : testEnv.unauthenticatedContext();
 
   return context.firestore() as unknown as Firestore;
+}
+
+/** Cloud Storage as this user, or as someone signed out when `uid` is null, with a verified email unless told otherwise. */
+export function storageFor(uid: string | null, emailVerified = true): FirebaseStorage {
+  const context = uid
+    ? testEnv.authenticatedContext(uid, {email: emailOf(uid), email_verified: emailVerified} as never)
+    : testEnv.unauthenticatedContext();
+
+  return context.storage() as unknown as FirebaseStorage;
 }
 
 /** The record of the user a document under `users/{uid}` belongs to. */

@@ -15,6 +15,8 @@ const COUNT_FIELDS: Record<CountedKind, {count: string; change: string}> = {
   annotations: {count: 'annotationCount', change: 'annotationChange'},
   memoryVerses: {count: 'memoryVerseCount', change: 'memoryVerseChange'},
   collections: {count: 'collectionCount', change: 'collectionChange'},
+  // Only the deleteBoard function lowers it, so the app never names a change, and the rules accept none.
+  boards: {count: 'boardCount', change: 'boardChange'},
 };
 
 const STAMP_FIELDS: Record<CooldownKind, string> = {

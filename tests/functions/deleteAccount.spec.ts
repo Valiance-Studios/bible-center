@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it} from 'vite-plus/test';
 import {requireSignedIn} from '../../apps/functions/src/caller.ts';
 import {deleteAccount} from '../../apps/functions/src/deleteAccount.ts';
-import {auth, db} from '../../apps/functions/src/firebase.ts';
+import {auth, db, photoBucket} from '../../apps/functions/src/firebase.ts';
 import {callerAuth, createAccount, useCleanEmulators} from './support.ts';
 
 useCleanEmulators();
@@ -47,6 +47,12 @@ describe('deleteAccount', () => {
     await db.doc('topics/caring-for-a-parent').set({name: 'caring for a parent', status: 'approved', createdBy: grace});
     await db.doc('reports/mine').set({reportedBy: grace});
     await db.doc('reports/theirs').set({reportedBy: other});
+    // A board of Grace's with a photo, and someone else's.
+    await photoBucket().deleteFiles();
+    await db.doc('boards/psalm').set({ownerId: grace, title: 'Psalm 23 study', itemCount: 1});
+    await db.doc('boards/psalm/items/sheep').set({kind: 'photo', bytes: 100});
+    await photoBucket().file('boards/psalm/sheep').save(Buffer.alloc(100));
+    await db.doc('boards/theirs').set({ownerId: other, title: 'Theirs', itemCount: 0});
   });
 
   it('deletes the account and everything kept for it', async () => {
@@ -59,6 +65,8 @@ describe('deleteAccount', () => {
       `users/${grace}/annotations/a1`,
       `users/${grace}/memoryVerses/19023001`,
       `users/${grace}/collections/default`,
+      'boards/psalm',
+      'boards/psalm/items/sheep',
       'roles/grace@example.com',
       `blockedUsers/${grace}`,
       `topics/grief/verses/40005004/votes/${grace}`,
@@ -67,6 +75,8 @@ describe('deleteAccount', () => {
     ]) {
       expect(await exists(path), path).toBe(false);
     }
+
+    expect((await photoBucket().file('boards/psalm/sheep').exists())[0]).toBe(false);
   });
 
   it('keeps what others rely on, with nothing linking it to the account', async () => {
@@ -82,6 +92,7 @@ describe('deleteAccount', () => {
     });
     expect(await exists(`topics/grief/verses/40005004/votes/${other}`)).toBe(true);
     expect(await exists('reports/theirs')).toBe(true);
+    expect(await exists('boards/theirs')).toBe(true);
     await expect(auth.getUser(other)).resolves.toBeDefined();
   });
 

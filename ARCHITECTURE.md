@@ -14,7 +14,7 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Design mockups for V1 | Approved |
 | Highlight colors and bookmark collections | Released (#46, #48), with their data migrated in both projects |
 | Simpler collection controls on My verses | Released (#51) |
-| Boards | Next: design and mockups first |
+| Boards | In progress. Design and mockups approved; the data, rules and `deleteBoard` are built, the pages are next. See [Boards](#boards) |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
 
@@ -31,7 +31,7 @@ Last updated December 14, 2026.
 
 V1 is complete. Build what comes after it one branch at a time, from `main` or from the latest unmerged branch, in this order:
 
-1. **Boards;** see [Scope](#scope). They have no design or mockups yet, so those come first.
+1. **Boards;** see [Boards](#boards). The design and its mockups, under "Boards" on the canvas, are approved. They are built in four branches: the data and rules (done), the Boards page, the board with text, verses, the item form and search, then photos, videos, carousels and the phone layout.
 2. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
 
 Later, if there is demand: plugins, and embeddings for search by meaning.
@@ -105,6 +105,15 @@ To do when reached:
 | `MyVersesCollectionMenu.dc.html` | My verses' collection heading, which lists and creates collections, and its menu to rename or delete one |
 | `PhoneReaderCollections.dc.html` | The swatches and the bookmark sheet on a phone |
 | `PhoneMyVersesCollectionMenu.dc.html` | The same collection heading and menu on a phone |
+| `Boards.dc.html` | the boards page, with new, rename and delete, and with no boards (its Tweaks) |
+| `Board.dc.html` | a board, with panning, zoom, moving and resizing items, carousels, adding, editing and deleting |
+| `BoardSearch.dc.html` | search results on a board; selecting one jumps to the item |
+| `BoardEmpty.dc.html` | a new board with nothing on it |
+| `BoardItemEditor.dc.html` | the form for each kind of item, with tags, which the board opens |
+| `BoardLimits.dc.html` | the messages at the limits on boards, items and photo storage |
+| `PhoneBoard.dc.html` | a board on a phone, with search behind an icon |
+| `PhoneBoardAdd.dc.html` | the sheet for adding an item on a phone |
+| `PhoneBoardEditor.dc.html` | adding a verse on a phone |
 
 The canvas is the source of truth for the design. To work from it in a new session, read `project/canvas.json` and any `project/<artboard>` from that URL with the Artifact tool. The design language is in [UI.md](docs/UI.md#design-language).
 
@@ -130,13 +139,13 @@ Bible Center is a free, public, one-stop Bible resource. The [README](README.md)
 
 **After V1: AI topic suggestions.** Designed below, and come after boards.
 
-**After V1: boards.** Signed-in users create titled, infinitely scrolling boards holding photos, text boxes, embedded videos, links to other boards, and titled photo carousels whose navigation wraps in both directions. Items can be tagged and searched. Selecting a result jumps to the item, and for a photo in a carousel, makes that photo active.
+**After V1: boards.** Signed-in users create titled boards that pan and zoom in every direction, holding photos, embedded videos, text, verses and titled carousels whose navigation wraps in both directions. Items can be tagged and searched. Selecting a result jumps to the item, and for an item in a carousel, makes that item active. Links to other boards come later. See [Boards](#boards).
 
 **Later, if there is demand: plugins.** Translations and search sit behind interfaces so a plugin system could be added. None is built now.
 
 ## System Overview
 
-Public-domain Bible text and OpenBible data are static files, so reading costs almost nothing and needs no backend. Firestore holds only what users create. Cloud Functions exist only for what a browser cannot be trusted with: private API keys, spending limits, acting on other people's accounts, such as blocking one, and changes the security rules cannot check in one write, such as deleting a bookmark collection with all its bookmarks.
+Public-domain Bible text and OpenBible data are static files, so reading costs almost nothing and needs no backend. Firestore holds only what users create. Cloud Storage holds only the photos on boards. Cloud Functions exist only for what a browser cannot be trusted with: private API keys, spending limits, acting on other people's accounts, such as blocking one, and changes the security rules cannot check in one write, such as deleting a bookmark collection with all its bookmarks, or a board with its items and photos.
 
 ```mermaid
 flowchart LR
@@ -145,9 +154,10 @@ flowchart LR
   subgraph firebase["Firebase project: vs-bible-center-dev (staging) or vs-bible-center-prod (production)"]
     hosting["Hosting<br/>app and static data"]
     auth["Authentication<br/>Google, email/password"]
-    firestore[("Firestore<br/>roles, blocked accounts, annotations, collections,<br/>votes, reports, daily verses, memory lists, AI cache")]
+    firestore[("Firestore<br/>roles, blocked accounts, annotations, collections,<br/>votes, reports, daily verses, memory lists, boards, AI cache")]
+    storage[("Cloud Storage<br/>photos on boards")]
     appcheck["App Check<br/>reCAPTCHA Enterprise"]
-    functions["Cloud Functions<br/>apps/functions: blockAccount, deleteAccount,<br/>deleteCollection, checkSignUpEmail"]
+    functions["Cloud Functions<br/>apps/functions: blockAccount, deleteAccount,<br/>deleteCollection, deleteBoard, checkSignUpEmail"]
     secrets["Secret Manager<br/>(planned)"]
   end
 
@@ -156,10 +166,12 @@ flowchart LR
   browser --> hosting
   browser --> auth
   browser --> firestore
+  browser --> storage
   browser --> appcheck
   browser --> functions
   functions --> secrets
   functions --> firestore
+  functions --> storage
   functions --> auth
   functions --> claude
 ```
@@ -181,7 +193,7 @@ flowchart LR
 | UI | React, TypeScript, Mantine, SCSS |
 | Routing | React Router |
 | State | Zustand for app state, TanStack Query for fetched data |
-| Backend | Firebase Authentication, Firestore, Hosting, App Check; Cloud Functions when needed |
+| Backend | Firebase Authentication, Firestore, Cloud Storage, Hosting, App Check; Cloud Functions when needed |
 | Build | Vite+ (Vite), npm workspaces |
 | Tests | Vitest (through Vite+) with React Testing Library, Playwright, Firebase emulators |
 | Linting and formatting | Oxlint and Oxfmt (through Vite+) |
@@ -558,6 +570,91 @@ Claude Opus 5.5 fills gaps only. OpenBible already covers the common topics.
 
 Estimated cost at the time of the decision is about $0.03 per new topic ($4 / $20 per million input / output tokens, about 500 input and 1,500 output tokens). Replace this with measured numbers once it runs.
 
+## Boards
+
+Settled with the owner on December 21, 2026; the approved mockups under "Boards" on the canvas show it. The data, its rules and `deleteBoard` are built; the pages are not yet.
+
+- **Pages (planned):** `/boards`, linked as Boards from the app bar and phone menu for signed-in users, lists a user's boards as cards with a preview, item count and last edit, to open, create, rename or delete (after a confirmation). A board (`/boards/:id`) fills the window under its own bar: Back to boards, the title, search, the translation for its verses, and Add item.
+- **The canvas (planned):** drag empty space to pan, and zoom with the buttons, Ctrl or ⌘ and the scroll wheel, or pinching. Items are moved and resized freely and may overlap, with Bring to front. New items appear in the middle of the view. There is no grid snapping, rotation, arrows between items or minimap. Keyboards reach each item by Tab, move it with the arrow keys and resize it with Shift and the arrow keys. Phones can edit too.
+- **Items:** photos (JPEG, PNG or WebP, with required alt text and an optional caption), videos from YouTube (through `youtube-nocookie.com`), Vimeo or Facebook (with nothing loaded from them until Play is pressed), plain text in one of the five highlight colors, verses (one verse or a range in one chapter, readable on the board, stored as a reference and shown in the board's selected translation, so no Bible text is stored), and carousels. A carousel has a title and one or more photos, videos, text or verses, without carousels inside carousels. A video keeps only its provider and its id there, which the rules check against `VIDEO_ID_PATTERNS`, so no saved value can point an embed anywhere else.
+- **Tags and search:** each item, including each item in a carousel, can have up to 10 tags, lowercase and without `|` (`normalizeTag`), with suggestions from the tags already on the board. Search covers the current board: tags, text, captions, verse references and carousel titles.
+- **Limits:** 100 boards per account, 500 items per board (each item in a carousel counts, as does the carousel), photos up to 10 MB each and 1 GB per account; see [Write Limits](#write-limits).
+- **Sharing** is not built. Only the owner can see or edit a board.
+
+### Board Data
+
+A board is a top-level `boards/{boardId}` document naming its `ownerId`, rather than one under `users/{uid}`, so sharing can be added later without moving anything. Its items are in its `items` subcollection, each either placed on the board (`x`, `y`, `w`, `h`, `z`) or in a carousel on it (`carouselId`, `position`). `packages/core/src/boards.ts` has the types, and `firestore.rules` checks every field. A photo's file is in Cloud Storage at `boards/{boardId}/{itemId}` (`photoPath`), and `storage.rules` reads the board and item in Firestore to decide who may reach it and how large it may be.
+
+```mermaid
+erDiagram
+  USER ||--o{ BOARD : owns
+  BOARD ||--o{ ITEM : holds
+  ITEM ||--o{ ITEM : "a carousel holds"
+  ITEM ||--o| PHOTO_FILE : "a photo has"
+
+  USER {
+    int boardCount "users/{uid}, below 100"
+    int photoBytes "below 1 GB"
+    string photoChange "boardId/itemId"
+  }
+  BOARD {
+    string ownerId "boards/{boardId}"
+    string title
+    int itemCount "below 500"
+    string itemChange
+  }
+  ITEM {
+    string kind "photo, video, text, verse, carousel"
+    list tags "up to 10"
+    fields placement "x, y, w, h, z, or carouselId and position"
+  }
+  PHOTO_FILE {
+    string path "boards/{boardId}/{itemId} in Cloud Storage"
+  }
+```
+
+- **Counts:** adding or deleting an item moves its board's `itemCount` by one in the same write, naming it in `itemChange` (`countsItem`), as the user's record counts annotations. Only `deleteBoard` deletes boards, so `boardCount` only rises in the app.
+- **Photo sizes:** Storage rules cannot add up a user's files, so a photo's size is reserved on its owner's `photoBytes` in the same write that creates its item, naming it in `photoChange` (`movesPhotoBytes`). Replacing a photo moves the reservation by the difference, and deleting it frees it. The file is uploaded after, and `storage.rules` accepts it only at or below its item's `bytes` and of its `contentType`. If the upload fails, the app deletes the item, freeing the size.
+- **Tags** are checked joined by `|`, since the rules cannot loop and checking ten one by one passes their limit of 1,000 expressions in a request.
+- **Deleting a carousel:** the app deletes its items first, one write each, then the carousel.
+
+```mermaid
+sequenceDiagram
+  actor Owner
+  participant App
+  participant Firestore
+  participant Storage as Cloud Storage
+
+  Owner->>App: Choose a photo
+  App->>App: Make it smaller, so its size is known
+  App->>Firestore: One write: the item with its bytes, itemCount + 1, photoBytes + bytes
+  alt Over 500 items, or over 1 GB of photos
+    Firestore-->>App: Denied, nothing written
+  else Within the limits
+    App->>Storage: Upload to boards/boardId/itemId
+    Storage->>Firestore: Read the board and item (storage.rules)
+    alt No larger than its bytes, and its type
+      Storage-->>App: Stored
+    else Anything else
+      Storage-->>App: Denied, and the app deletes the item
+    end
+  end
+```
+
+### Deleting a Board
+
+`deleteBoard` in `apps/functions` deletes one of the caller's boards: its photos (by prefix), then its items in transactions of up to 498 that lower `itemCount` and `photoBytes` as they go, then the board, lowering `boardCount`. A failure partway leaves the board to delete again. Once the board is gone the rules refuse items on it, and a last sweep catches any added meanwhile. Someone else's board answers as missing. It runs as `sa-bc-delete-board-<env>`; see [DEPLOYMENT.md](docs/DEPLOYMENT.md#cloud-functions). `tests/functions/deleteBoard.spec.ts` covers it, and `tests/rules/boards.spec.ts` and `storage.spec.ts` the rules.
+
+```mermaid
+flowchart LR
+  call["deleteBoard(boardId)"] --> owner{"The caller's board?"}
+  owner -- No --> missing["not-found"]
+  owner -- Yes --> photos["Delete boards/boardId/* in Cloud Storage"]
+  photos --> items["Delete items in batches,<br/>lowering itemCount and photoBytes"]
+  items --> board["Delete the board,<br/>lowering boardCount"]
+  board --> sweep["Sweep photos and items again"]
+```
+
 ## Memorization
 
 Anyone can practice a verse or passage by heart at `/memorize/practice?passage=Psalm 23:1-2`, reached from the Memorize page, the reader's verse tools, or beside the verse of the day. Signed-in users also keep a memory list.
@@ -798,7 +895,7 @@ sequenceDiagram
 
 Anyone signed in can delete their account from the account menu, as the privacy policy at `/privacy` (`PrivacyPage`, linked from the footer and the register screen) promises. `DeleteAccountDialog` lists what goes and what stays, and asks the person to type "delete". It calls the `deleteAccount` function, then signs out, and the home page says the account is gone.
 
-- **What goes:** `deleteAccount` in `apps/functions` takes away the account's upvotes with their counts and deletes its reports (shared with [blocking](#blocking) in `userContent.ts`), then deletes `users/{uid}` with its annotations, bookmark collections and memory list, its `blockedUsers` entry, and its `roles` entry, then the account itself. The account goes last, so a failure partway leaves the person signed in to try again.
+- **What goes:** `deleteAccount` in `apps/functions` takes away the account's upvotes with their counts and deletes its reports (shared with [blocking](#blocking) in `userContent.ts`), deletes its boards with their items and photos (`deleteBoardsOf`), then deletes `users/{uid}` with its annotations, bookmark collections and memory list, its `blockedUsers` entry, and its `roles` entry, then the account itself. The account goes last, so a failure partway leaves the person signed in to try again.
 - **What stays:** the verses it added and the topics it started, which others may have upvoted or added to, with `createdBy` removed (`unlinkAddedContent`), so nothing links them to the person.
 - **The role**, keyed by email, is removed only for a verified email (`requireSignedIn`), since anyone can register an unverified account with someone else's address.
 - **Service account:** it runs as `sa-bc-delete-account-<env>`, the only one allowed to delete accounts; see [DEPLOYMENT.md](docs/DEPLOYMENT.md#cloud-functions).
@@ -809,12 +906,15 @@ sequenceDiagram
   participant Dialog as DeleteAccountDialog
   participant Fn as deleteAccount
   participant Firestore
+  participant Storage as Cloud Storage
   participant Auth as Authentication
 
   Person->>Dialog: Delete account, then type "delete"
   Dialog->>Fn: Call with App Check and ID tokens
   Fn->>Firestore: Remove its votes and counts, delete its reports
   Fn->>Firestore: Unlink the verses and topics it added
+  Fn->>Storage: Delete the photos on its boards
+  Fn->>Firestore: Delete its boards and their items
   Fn->>Firestore: Delete users/uid with its annotations, collections and memory list, and its block record
   opt Verified email
     Fn->>Firestore: Delete roles/email
@@ -831,7 +931,8 @@ sequenceDiagram
 This repository and the app are public, so assume hostile use. Vulnerabilities are reported privately through GitHub, as [SECURITY.md](SECURITY.md) describes.
 
 - **Firestore** denies everything unless a collection opts in. Rules validate each field and tests cover them.
-- **App Check** starts before Auth and Firestore make requests, and stays off against the emulators. It is enforced for Firestore and Authentication, so requests from anything but the deployed app, or a machine with a registered debug token, are rejected. See [DEPLOYMENT.md](docs/DEPLOYMENT.md#app-check-setup).
+- **Cloud Storage** holds only the photos on boards, and `storage.rules` denies everything else. Only a board's owner can reach its photos, and only up to the size reserved for each in Firestore.
+- **App Check** starts before Auth and Firestore make requests, and stays off against the emulators. It is enforced for Firestore and Authentication, and Cloud Storage covers it from its first deploy, so requests from anything but the deployed app, or a machine with a registered debug token, are rejected. See [DEPLOYMENT.md](docs/DEPLOYMENT.md#app-check-setup).
 - **Deploys** are refused without a site key, or with a debug token or emulator flag (`scripts/check-firebase-config.ts`).
 - **Secrets** live in Secret Manager. `VITE_` variables end up in the public bundle, so they never hold secrets.
 - **Paid or limited services** are reached only through Cloud Functions with App Check, sign-in where appropriate, per-user limits, and a budget cap.
@@ -846,6 +947,9 @@ One account cannot flood reviewers or run up Firestore costs. The limits are in 
 | Annotations kept | 5,000 | `annotationCount` |
 | Memory list verses kept | 500 | `memoryVerseCount` |
 | Bookmark collections kept | 100 | `collectionCount` |
+| Boards kept | 100 | `boardCount` |
+| Photos on boards, together | 1 GB | `photoBytes`, with `photoChange` |
+| Items on one board | 500 | `itemCount` on `boards/{boardId}`, with `itemChange` |
 | Time between reports | 1 minute | `lastReportAt` |
 | Time between starting topics | 10 minutes | `lastTopicAt` |
 
@@ -936,7 +1040,7 @@ Before finishing a change, check whether it touches a source below, and update t
 
 | Diagram | Sources | State |
 | --- | --- | --- |
-| [System Overview](#system-overview) | `firebase.json`, `apps/web/src/firebase/`, `apps/functions/` | Partly built |
+| [System Overview](#system-overview) | `firebase.json`, `apps/web/src/firebase/`, `apps/functions/`, `storage.rules` | Partly built |
 | [Reading Flow](#reading-flow) | `apps/web/src/pages/ReaderPage.tsx`, `apps/web/src/bible/lastReading.ts`, `apps/web/src/components/reader/ContinueReading.tsx`, `apps/web/src/bible/translations.ts`, `scripts/build-bible-data.ts` | Built |
 | [Search](#search) | `apps/web/src/pages/SearchPage.tsx`, `packages/core/src/references.ts`, `apps/web/src/bible/phraseSearch.ts`, `scripts/build-bible-data.ts` | Built |
 | [Annotations](#annotations), data model, selection and pages | `firestore.rules`, `packages/core/src/annotations.ts`, `packages/core/src/collections.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/components/reader/ChapterVerses.tsx`, `apps/web/src/firebase/settings.ts`, `firestore.indexes.json`, `apps/web/src/components/annotationQueryKeys.ts`, `apps/web/src/components/myVerses/`, `apps/web/src/pages/MyVersesPage.tsx` | Built |
@@ -949,8 +1053,9 @@ Before finishing a change, check whether it touches a source below, and update t
 | [OpenBible Data](#openbible-data) | `scripts/build-topic-data.ts`, `apps/web/src/topics/topicData.ts`, `apps/web/src/pages/TopicPage.tsx`, `apps/web/src/pages/TopicsPage.tsx`, `apps/web/src/pages/SearchPage.tsx` | Built |
 | [Authentication and Access](#authentication-and-access) | `firestore.rules`, `apps/web/src/stores/auth.ts`, `apps/web/src/firebase/access.ts`, `apps/web/src/pages/SignInPage.tsx` | Built |
 | [Two-Step Sign-In](#two-step-sign-in) | `firestore.rules`, `apps/web/src/firebase/twoStep.ts`, `apps/web/src/components/account/TwoStepSetup.tsx`, `apps/web/src/components/RoleGate.tsx`, `apps/web/src/stores/auth.ts`, `apps/functions/src/checkSignUpEmail.ts` | Built |
-| [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
+| [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
 | [Bookmark Collections](#bookmark-collections), deleting one | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `firestore.rules` | Built |
-| [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
+| [Boards](#boards): [data model and adding a photo](#board-data), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts` | Data, rules and deleting built; pages planned |
+| [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `packages/core/src/boards.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
 | [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |

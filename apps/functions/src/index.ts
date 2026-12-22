@@ -9,6 +9,7 @@ import {blockAccount as block, parseBlockAccountRequest} from './blockAccount.ts
 import {requireAdmin, requireSignedIn, requireWriter} from './caller.ts';
 import {checkSignUpEmail as checkEmail} from './checkSignUpEmail.ts';
 import {deleteAccount as deleteOwnAccount} from './deleteAccount.ts';
+import {deleteBoard as deleteOwnBoard, parseDeleteBoardRequest} from './deleteBoard.ts';
 import {deleteCollection as deleteOwnCollection, parseDeleteCollectionRequest} from './deleteCollection.ts';
 
 /** The emulators do not check App Check, so requests there carry no token to enforce. */
@@ -30,6 +31,12 @@ export const deleteAccount = onCall(
 export const deleteCollection = onCall(
   {serviceAccount: defineString('DELETE_COLLECTION_SERVICE_ACCOUNT'), enforceAppCheck},
   async (request) => deleteOwnCollection(await requireWriter(request.auth), parseDeleteCollectionRequest(request.data)),
+);
+
+/** Anyone who can save deletes one of their own boards, with its items and photos, from the Boards page. */
+export const deleteBoard = onCall(
+  {serviceAccount: defineString('DELETE_BOARD_SERVICE_ACCOUNT'), enforceAppCheck},
+  async (request) => deleteOwnBoard(await requireWriter(request.auth), parseDeleteBoardRequest(request.data)),
 );
 
 /** Turns away sign-ups from temporary email services. Identity Platform calls it before creating any account. */

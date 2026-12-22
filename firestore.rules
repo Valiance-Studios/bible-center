@@ -124,6 +124,34 @@ service cloud.firestore {
           || (now == was - 1 && exists(changed) && !existsAfter(changed)));
     }
 
+    // `boardCount` may stay or rise by one. Only the deleteBoard function deletes boards, and lowers it.
+    function isValidRaisedCount(before, after, field) {
+      let was = before.get(field, 0);
+      let now = after.get(field, 0);
+
+      return now is int && (now == was || now == was + 1);
+    }
+
+    // `photoBytes`, the size of the user's photos, changes only by the change in size of the photo that
+    // `photoChange` ("<boardId>/<itemId>") names, in the same write: reserved as it is added, freed as it goes.
+    function isValidPhotoBytesChange(before, after) {
+      let was = before.get('photoBytes', 0);
+      let now = after.get('photoBytes', 0);
+
+      return now is int && now >= 0
+        && (!('photoChange' in after)
+          || (after.photoChange is string && after.photoChange.matches('[A-Za-z0-9]{1,40}/[A-Za-z0-9]{1,40}')))
+        && (now == was || now == was + photoBytesDelta(after.get('photoChange', '-/-')));
+    }
+
+    function photoBytesDelta(change) {
+      let parts = change.split('/');
+      let item = itemPath(parts[0], parts[1]);
+
+      return (existsAfter(item) ? getAfter(item).data.get('bytes', 0) : 0)
+        - (exists(item) ? get(item).data.get('bytes', 0) : 0);
+    }
+
     // When the user last did something limited, such as reporting a verse: unchanged, or now.
     function isValidStamp(before, after, field) {
       return after.get(field, null) == before.get(field, null) || after[field] == request.time;
@@ -131,13 +159,14 @@ service cloud.firestore {
 
     // Keep the translation ids in sync with TRANSLATIONS in apps/web/src/bible/translations.ts.
     // `createdAt` is when the account was first seen, set by the server once and never changed.
-    // The counts and stamps enforce the limits in packages/core/src/limits.ts. Only the deleteCollection function
-    // deletes collections, so in practice the app never lowers `collectionCount`.
+    // The counts and stamps enforce the limits in packages/core/src/limits.ts and BOARD_LIMITS in
+    // packages/core/src/boards.ts. Only the deleteCollection and deleteBoard functions delete collections and boards,
+    // so in practice the app never lowers `collectionCount` or `boardCount`.
     function isValidUserRecord(uid, before, after) {
       return after.keys().hasOnly([
           'translationId', 'createdAt',
           'annotationCount', 'annotationChange', 'memoryVerseCount', 'memoryVerseChange',
-          'collectionCount', 'collectionChange',
+          'collectionCount', 'collectionChange', 'boardCount', 'photoBytes', 'photoChange',
           'lastReportAt', 'lastTopicAt'])
         && (!('translationId' in after) || after.translationId in ['bsb', 'kjv'])
         && ('createdAt' in before
@@ -146,6 +175,8 @@ service cloud.firestore {
         && isValidCountChange(uid, before, after, 'annotationCount', 'annotationChange', 'annotations')
         && isValidCountChange(uid, before, after, 'memoryVerseCount', 'memoryVerseChange', 'memoryVerses')
         && isValidCountChange(uid, before, after, 'collectionCount', 'collectionChange', 'collections')
+        && isValidRaisedCount(before, after, 'boardCount')
+        && isValidPhotoBytesChange(before, after)
         && isValidStamp(before, after, 'lastReportAt')
         && isValidStamp(before, after, 'lastTopicAt');
     }
@@ -180,17 +211,32 @@ service cloud.firestore {
         && get(myUserRecord()).data.get('createdAt', request.time) <= request.time - duration.value(7, 'd');
     }
 
-    // Firestore's own ids, and `default`. Matches parseDeleteCollectionRequest in apps/functions/src/deleteCollection.ts.
-    function isCollectionId(id) {
+    // Firestore's own ids, and `default`. Matches parseDeleteCollectionRequest in apps/functions/src/deleteCollection.ts
+    // and parseDeleteBoardRequest in apps/functions/src/deleteBoard.ts.
+    function isDocumentId(id) {
       return id is string && id.matches('[A-Za-z0-9]{1,40}');
+    }
+
+    function isCollectionId(id) {
+      return isDocumentId(id);
+    }
+
+    // A name as normalizeCollectionName saves it: trimmed, with runs of spaces made one, up to `max` long.
+    function isTrimmedText(text, max) {
+      return text is string
+        && text.size() > 0 && text.size() <= max
+        && text == text.trim()
+        && !text.matches('.*\\s\\s.*');
+    }
+
+    // Text with something in it besides spaces, up to `max` long, such as a note.
+    function isTextUpTo(text, max) {
+      return text is string && text.trim().size() > 0 && text.size() <= max;
     }
 
     // Matches normalizeCollectionName and COLLECTION_NAME_MAX_LENGTH in packages/core/src/collections.ts.
     function isCollectionName(name) {
-      return name is string
-        && name.size() > 0 && name.size() <= 50
-        && name == name.trim()
-        && !name.matches('.*\\s\\s.*');
+      return isTrimmedText(name, 50);
     }
 
     // Keep in sync with Annotation, HIGHLIGHT_COLORS and NOTE_MAX_LENGTH in packages/core/src/annotations.ts.
@@ -311,6 +357,196 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'practicedAt'])
           && request.resource.data.status in ['learning', 'memorized']
           && request.resource.data.practicedAt == request.time;
+      }
+    }
+
+    // Boards. Keep in sync with packages/core/src/boards.ts, and with storage.rules for their photos. A board is
+    // top-level, with its owner named in it, so it could be shared later; for now only its owner can reach it or its
+    // items. Its `itemCount` keeps it within BOARD_LIMITS.items, and the owner's `photoBytes` their photos within
+    // BOARD_LIMITS.photoBytes.
+
+    function boardPath(boardId) {
+      return /databases/$(database)/documents/boards/$(boardId);
+    }
+
+    function itemPath(boardId, itemId) {
+      return /databases/$(database)/documents/boards/$(boardId)/items/$(itemId);
+    }
+
+    function isMyBoard(boardId) {
+      return isVerified() && get(boardPath(boardId)).data.ownerId == request.auth.uid;
+    }
+
+    // `itemCount` changes only by one, as the item `itemChange` names appears or goes in the same write.
+    function isValidItemCountChange(boardId, before, after) {
+      let was = before.itemCount;
+      let now = after.itemCount;
+      let item = itemPath(boardId, after.get('itemChange', '-'));
+
+      return now is int && now >= 0
+        && (!('itemChange' in after) || isDocumentId(after.itemChange))
+        && (now == was || now == was + (existsAfter(item) ? 1 : 0) - (exists(item) ? 1 : 0));
+    }
+
+    // Adding or deleting an item moves its board's count by one in the same write, naming it, below the limit.
+    function countsItem(boardId, itemId, by) {
+      let was = get(boardPath(boardId)).data.itemCount;
+      let after = getAfter(boardPath(boardId)).data;
+
+      return after.itemCount == was + by
+        && after.get('itemChange', null) == itemId
+        && (by < 0 || was < 500);
+    }
+
+    // A photo's size is reserved on its owner's record in the same write as it is added or replaced, and freed as
+    // it is deleted, naming it, within 1 GB. Its file can then be no larger (storage.rules).
+    function movesPhotoBytes(boardId, itemId, by) {
+      let after = recordAfter();
+      let now = after.get('photoBytes', 0);
+
+      return after.get('photoChange', null) == boardId + '/' + itemId
+        && now == recordBefore().get('photoBytes', 0) + by
+        && now <= 1073741824;
+    }
+
+    // Matches normalizeTag and BOARD_TEXT_LIMITS.tag: up to ten, each 1 to 30 characters, lowercase, trimmed, with
+    // single spaces, no leading # and no |. Rules cannot loop, so they are checked joined by |. Splitting them again
+    // gives back the same list only when no tag holds a | and each is text, as `hasOnly` tells 7 from '7'.
+    function isTags(tags) {
+      let joined = tags.join('|');
+      let parts = joined.split('[|]');
+
+      return tags is list && tags.size() <= 10
+        && (tags.size() == 0
+          || (parts.size() == tags.size()
+            && tags.hasOnly(parts)
+            && joined.matches('[^\\s#|]([^|]{0,28}[^\\s|])?([|][^\\s#|]([^|]{0,28}[^\\s|])?)*')
+            && joined == joined.lower()
+            && !joined.matches('.*\\s\\s.*')));
+    }
+
+    // An item is on the board itself, or in one of its carousels, which cannot hold another carousel.
+    function isPlacement(data) {
+      return data.x is int && data.x >= -1000000 && data.x <= 1000000
+        && data.y is int && data.y >= -1000000 && data.y <= 1000000
+        && data.w is int && data.w >= 80 && data.w <= 4000
+        && data.h is int && data.h >= 80 && data.h <= 4000
+        && data.z is int;
+    }
+
+    function isSlot(boardId, data) {
+      return data.kind != 'carousel'
+        && isDocumentId(data.carouselId)
+        && data.position is number
+        && getAfter(itemPath(boardId, data.carouselId)).data.kind == 'carousel';
+    }
+
+    // Keep the providers and ids in sync with VIDEO_ID_PATTERNS, so an id can never change an embed's address.
+    function isVideo(data) {
+      let id = data.get('videoId', null);
+
+      return id is string
+        && ((data.get('provider', null) == 'youtube' && id.matches('[A-Za-z0-9_-]{11}'))
+          || (data.get('provider', null) == 'vimeo' && id.matches('[0-9]{1,12}'))
+          || (data.get('provider', null) == 'facebook' && id.matches('[0-9]{1,20}')));
+    }
+
+    function isCaption(data) {
+      return !('caption' in data) || isTextUpTo(data.caption, 200);
+    }
+
+    function kindKeys(kind) {
+      return kind == 'photo' ? ['bytes', 'contentType', 'alt', 'caption']
+        : kind == 'video' ? ['provider', 'videoId', 'caption']
+        : kind == 'text' ? ['text', 'color']
+        : kind == 'verse' ? ['startVerse', 'endVerse']
+        : ['title'];
+    }
+
+    // Keep in sync with BoardItem, BOARD_LIMITS, BOARD_TEXT_LIMITS and PHOTO_TYPES in packages/core/src/boards.ts.
+    // A verse keeps only its reference, within one chapter, never Bible text.
+    function isKindContent(data) {
+      return data.kind == 'photo'
+          ? data.get('bytes', null) is int && data.bytes > 0 && data.bytes <= 10485760
+            && data.get('contentType', null) in ['image/jpeg', 'image/png', 'image/webp']
+            && isTextUpTo(data.get('alt', null), 250)
+            && isCaption(data)
+        : data.kind == 'video'
+          ? isVideo(data) && isCaption(data)
+        : data.kind == 'text'
+          ? isTextUpTo(data.get('text', null), 2000)
+            && data.get('color', null) in ['yellow', 'green', 'blue', 'orange', 'purple']
+        : data.kind == 'verse'
+          ? isVerseId(data.get('startVerse', null))
+            && isVerseId(data.get('endVerse', null))
+            && data.startVerse[0:5] == data.endVerse[0:5]
+            && data.startVerse <= data.endVerse
+        : isTrimmedText(data.get('title', null), 80);
+    }
+
+    function isBoardItem(boardId, data) {
+      let common = ['kind', 'tags', 'createdAt', 'updatedAt'];
+      let place = 'carouselId' in data ? ['carouselId', 'position'] : ['x', 'y', 'w', 'h', 'z'];
+
+      return data.get('kind', null) in ['photo', 'video', 'text', 'verse', 'carousel']
+        && data.keys().hasOnly(common.concat(place).concat(kindKeys(data.kind)))
+        && data.keys().hasAll(common.concat(place))
+        && isTags(data.tags)
+        && data.updatedAt == request.time
+        && ('carouselId' in data ? isSlot(boardId, data) : isPlacement(data))
+        && isKindContent(data);
+    }
+
+    match /boards/{boardId} {
+      allow read: if isVerified() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if canWrite()
+        && isDocumentId(boardId)
+        && request.resource.data.keys().hasOnly(['ownerId', 'title', 'itemCount', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['ownerId', 'title', 'itemCount', 'createdAt', 'updatedAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && isTrimmedText(request.resource.data.title, 80)
+        && request.resource.data.itemCount == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && addsToCount('boardCount', 100);
+
+      // The title changes, and the count as items come and go. Only the deleteBoard function deletes boards, with
+      // their items and photos, since the rules accept only one count change per write.
+      allow update: if canWrite()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerId', 'title', 'itemCount', 'itemChange', 'createdAt', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'itemCount', 'itemChange', 'updatedAt'])
+        && isTrimmedText(request.resource.data.title, 80)
+        && request.resource.data.updatedAt == request.time
+        && isValidItemCountChange(boardId, resource.data, request.resource.data);
+
+      // Everything about an item can change but its kind, when it was made and whether it is in a carousel. A
+      // carousel's items are deleted before it, one write each.
+      match /items/{itemId} {
+        allow read: if isMyBoard(boardId);
+
+        allow create: if canWrite()
+          && isMyBoard(boardId)
+          && isDocumentId(itemId)
+          && isBoardItem(boardId, request.resource.data)
+          && request.resource.data.createdAt == request.time
+          && countsItem(boardId, itemId, 1)
+          && (request.resource.data.kind != 'photo' || movesPhotoBytes(boardId, itemId, request.resource.data.bytes));
+
+        allow update: if canWrite()
+          && isMyBoard(boardId)
+          && isBoardItem(boardId, request.resource.data)
+          && request.resource.data.kind == resource.data.kind
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.get('carouselId', null) == resource.data.get('carouselId', null)
+          && (request.resource.data.get('bytes', 0) == resource.data.get('bytes', 0)
+            || movesPhotoBytes(boardId, itemId, request.resource.data.bytes - resource.data.bytes));
+
+        allow delete: if canWrite()
+          && isMyBoard(boardId)
+          && countsItem(boardId, itemId, -1)
+          && (resource.data.kind != 'photo' || movesPhotoBytes(boardId, itemId, 0 - resource.data.bytes));
       }
     }
 

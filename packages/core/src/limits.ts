@@ -9,6 +9,8 @@ export const WRITE_LIMITS = {
   memoryVerses: 500,
   /** Bookmark collections. */
   collections: 100,
+  /** Boards. `BOARD_LIMITS` in `boards.ts` has the limits on what one holds. */
+  boards: 100,
 } as const;
 
 export type CountedKind = keyof typeof WRITE_LIMITS;

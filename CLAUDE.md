@@ -21,6 +21,7 @@ These were settled with the owner. Their reasoning is in `ARCHITECTURE.md`.
 - Search covers the selected translation only.
 - A signed-in My verses page will list all of a user's annotations, as its approved mockups show.
 - Anyone with a verified email can sign up. Roles (reviewer, admin) are entries in `roles/{email}`, members have none, and admins manage them on the People page.
+- Boards hold photos, videos (YouTube, Vimeo, Facebook), plain text in the five highlight colors, verses readable on the board, and titled carousels; each item, including each in a carousel, can be tagged and searched. Only the owner can see or edit a board for now, and links to other boards come later. "Boards" in `ARCHITECTURE.md` has the rest.
 - Staging is the Firebase project `vs-bible-center-dev`, deployable by hand from any branch. Production is `vs-bible-center-prod`, at `vs-bible-center.web.app`. Merging a pull request to `main` releases it to both through GitHub Actions, signing in with Workload Identity Federation (no service account keys). Boards come next, ahead of AI suggestions.
 
 ### Coding Principles
