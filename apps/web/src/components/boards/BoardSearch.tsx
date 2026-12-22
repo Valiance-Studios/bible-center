@@ -1,4 +1,5 @@
-import type {PlacedItem} from '@/firebase/boardItems';
+import type {PlacedItem, SlotItem} from '@/firebase/boardItems';
+import type {SearchResult} from './itemWords';
 
 import {useState} from 'react';
 import {CloseButton, Popover, TextInput, UnstyledButton} from '@mantine/core';
@@ -8,8 +9,9 @@ import classes from './Board.module.scss';
 
 interface BoardSearchProps {
   items: readonly PlacedItem[];
-  /** Jumps to the item chosen from the results. */
-  onPick: (item: PlacedItem) => void;
+  slots: readonly SlotItem[];
+  /** Jumps to the item chosen from the results, opening its carousel at it if it is in one. */
+  onPick: (result: SearchResult) => void;
 }
 
 const SearchIcon = (
@@ -28,12 +30,12 @@ const SearchIcon = (
   </svg>
 );
 
-/** Searches this board's tags, text and references, listing what matches to jump to. */
-export function BoardSearch({items, onPick}: BoardSearchProps) {
+/** Searches this board's tags, text, captions, references and carousel titles, listing what matches to jump to. */
+export function BoardSearch({items, slots, onPick}: BoardSearchProps) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const term = searchTerm(query);
-  const results = searchItems(items, query);
+  const results = searchItems(items, slots, query);
 
   function clear() {
     setQuery('');
@@ -77,33 +79,41 @@ export function BoardSearch({items, onPick}: BoardSearchProps) {
             <p className={classes.resultsHead} role="status">
               {itemCount(results.length)}
             </p>
-            {results.map((item) => (
-              <UnstyledButton
-                key={item.id}
-                className={classes.result}
-                onClick={() => {
-                  setIsOpen(false);
-                  onPick(item);
-                }}
-              >
-                <span className={classes.resultKind}>{ITEM_KIND_NAMES[item.kind]}</span>
-                <span className={item.kind === 'verse' ? classes.resultReference : classes.resultMain}>
-                  {itemSummary(item)}
-                </span>
-                {item.tags.length > 0 && (
-                  <span className={classes.resultTags}>
-                    {item.tags.map((tag) => (
-                      <span key={tag} className={tag.includes(term) ? classes.matchedTag : classes.tag}>
-                        {tag}
-                      </span>
-                    ))}
+            {results.map((result) => {
+              const {item} = result;
+
+              return (
+                <UnstyledButton
+                  key={item.id}
+                  className={classes.result}
+                  onClick={() => {
+                    setIsOpen(false);
+                    onPick(result);
+                  }}
+                >
+                  <span className={classes.resultKind}>
+                    {ITEM_KIND_NAMES[item.kind]}
+                    {result.carousel && result.carousel.kind === 'carousel' && ` in ${result.carousel.title}`}
                   </span>
-                )}
-              </UnstyledButton>
-            ))}
+                  <span className={item.kind === 'verse' ? classes.resultReference : classes.resultMain}>
+                    {itemSummary(item)}
+                  </span>
+                  {item.tags.length > 0 && (
+                    <span className={classes.resultTags}>
+                      {item.tags.map((tag) => (
+                        <span key={tag} className={tag.includes(term) ? classes.matchedTag : classes.tag}>
+                          {tag}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </UnstyledButton>
+              );
+            })}
             {results.length === 0 && (
               <p className={classes.noResults}>
-                Nothing on this board matches “{query.trim()}”. Search looks at tags, text and verse references.
+                Nothing on this board matches “{query.trim()}”. Search looks at tags, text, captions, verse references
+                and carousel titles.
               </p>
             )}
           </div>

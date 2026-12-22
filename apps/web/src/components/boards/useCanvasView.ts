@@ -5,10 +5,10 @@ import {START_VIEW, zoomAround} from './canvasView';
 
 /**
  * The board's pan and zoom, and its viewport element. Scrolling pans; with Ctrl or ⌘ held, or pinching a trackpad,
- * it zooms around the pointer.
+ * it zooms around the pointer. It starts at `start`.
  */
-export function useCanvasView() {
-  const [view, setView] = useState<CanvasView>(START_VIEW);
+export function useCanvasView(start: CanvasView = START_VIEW) {
+  const [view, setView] = useState<CanvasView>(start);
   // Kept as state, so the wheel listener follows the viewport if it appears after the board loads.
   const [viewport, setViewport] = useState<HTMLElement | null>(null);
 

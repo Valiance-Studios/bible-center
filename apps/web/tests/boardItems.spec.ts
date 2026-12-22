@@ -1,12 +1,22 @@
-import type {PlacedItem} from '@/firebase/boardItems';
+import type {PlacedItem, SlotItem} from '@/firebase/boardItems';
 
 import {describe, expect, it, vi} from 'vite-plus/test';
-import {parsePlacedItem} from '@/firebase/boardItems';
-import {boardTags, itemLabel, itemSummary, searchItems} from '@/components/boards/itemWords';
+import {parseStoredItem} from '@/firebase/boardItems';
+
+import {
+  boardTags,
+  itemLabel,
+  itemSummary,
+  newPhotoSize,
+  searchItems,
+  whatDeletingTakes,
+} from '@/components/boards/itemWords';
+
 import {previewBlocks} from '@/components/boards/previewBlocks';
 
 vi.mock('@/firebase', () => ({db: {}}));
 vi.mock('@/firebase/boards', () => ({boardsCollection: vi.fn(), itemsOf: vi.fn()}));
+vi.mock('@/firebase/userRecord', () => ({readUserRecord: vi.fn(), userRecordRef: vi.fn()}));
 
 const PLACED = {x: 0, y: 0, w: 320, h: 220, z: 1};
 
@@ -29,27 +39,82 @@ const VERSE: PlacedItem = {
   ...PLACED,
 };
 
+const CAROUSEL: PlacedItem = {id: 'waters', kind: 'carousel', title: 'Quiet waters', tags: [], ...PLACED, y: 300};
+
+const PHOTO: SlotItem = {
+  id: 'lake',
+  kind: 'photo',
+  bytes: 1000,
+  contentType: 'image/jpeg',
+  alt: 'A calm lake at sunrise',
+  caption: 'Still water at dawn',
+  tags: ['water'],
+  carouselId: 'waters',
+  position: 1,
+};
+
+const VIDEO: SlotItem = {
+  id: 'song',
+  kind: 'video',
+  provider: 'youtube',
+  videoId: 'dQw4w9WgXcQ',
+  tags: ['music'],
+  carouselId: 'waters',
+  position: 0,
+};
+
 describe('board items', () => {
   it('names an item by its first line or its reference', () => {
     expect(itemSummary(NOTE)).toBe('Where do I find rest?');
     expect(itemLabel(VERSE)).toBe('Verse: Psalm 23:1–3');
   });
 
+  it('names a photo by its caption or description, a video by its caption or provider, a carousel by its title', () => {
+    expect(itemSummary(PHOTO)).toBe('Still water at dawn');
+    expect(itemSummary({...PHOTO, caption: undefined})).toBe('A calm lake at sunrise');
+    expect(itemLabel(VIDEO)).toBe('Video: YouTube video');
+    expect(itemLabel(CAROUSEL)).toBe('Carousel: Quiet waters');
+  });
+
   it('finds items by tag, text and reference, ignoring case', () => {
-    expect(searchItems([VERSE, NOTE], '  REST ')).toEqual([VERSE, NOTE]);
-    expect(searchItems([VERSE, NOTE], 'pray')).toEqual([NOTE]);
-    expect(searchItems([VERSE, NOTE], 'one place')).toEqual([NOTE]);
-    expect(searchItems([VERSE, NOTE], 'psalm 23:1')).toEqual([VERSE]);
-    expect(searchItems([VERSE, NOTE], 'manna')).toEqual([]);
-    expect(searchItems([VERSE, NOTE], ' ')).toEqual([]);
+    expect(searchItems([VERSE, NOTE], [], '  REST ')).toEqual([{item: VERSE}, {item: NOTE}]);
+    expect(searchItems([VERSE, NOTE], [], 'pray')).toEqual([{item: NOTE}]);
+    expect(searchItems([VERSE, NOTE], [], 'one place')).toEqual([{item: NOTE}]);
+    expect(searchItems([VERSE, NOTE], [], 'psalm 23:1')).toEqual([{item: VERSE}]);
+    expect(searchItems([VERSE, NOTE], [], 'manna')).toEqual([]);
+    expect(searchItems([VERSE, NOTE], [], ' ')).toEqual([]);
   });
 
-  it("lists the board's tags once each", () => {
-    expect(boardTags([VERSE, NOTE])).toEqual(['shepherd', 'rest', 'prayer']);
+  it('finds carousels by title, and the items in them by tag and caption, at their place in the carousel', () => {
+    const slots = [PHOTO, VIDEO];
+
+    expect(searchItems([CAROUSEL], slots, 'quiet')).toEqual([{item: CAROUSEL}]);
+    expect(searchItems([CAROUSEL], slots, 'dawn')).toEqual([{item: PHOTO, carousel: CAROUSEL, index: 1}]);
+    expect(searchItems([CAROUSEL], slots, 'music')).toEqual([{item: VIDEO, carousel: CAROUSEL, index: 0}]);
+    // A photo's description is for people who cannot see it, not for search.
+    expect(searchItems([CAROUSEL], slots, 'sunrise')).toEqual([]);
   });
 
-  it('reads text and verses on the board, and leaves out what it cannot show yet', () => {
-    expect(parsePlacedItem('note', {kind: 'text', text: 'Rest', color: 'green', tags: ['a'], ...PLACED})).toEqual({
+  it("lists the board's tags once each, with those in carousels", () => {
+    expect(boardTags([VERSE, NOTE], [PHOTO])).toEqual(['shepherd', 'rest', 'prayer', 'water']);
+  });
+
+  it('says what deleting takes with it', () => {
+    expect(whatDeletingTakes(NOTE, [])).toBe('Where do I find rest? is removed from the board.');
+    expect(whatDeletingTakes(CAROUSEL, [PHOTO, VIDEO])).toBe(
+      'This deletes Quiet waters and the 2 items in it, with its photo.',
+    );
+    expect(whatDeletingTakes(CAROUSEL, [VIDEO])).toBe('This deletes Quiet waters and the item in it.');
+  });
+
+  it('starts a photo as tall as its shape, within reason, with room for its caption', () => {
+    expect(newPhotoSize({width: 400, height: 300}, false)).toEqual({w: 320, h: 240});
+    expect(newPhotoSize({width: 400, height: 300}, true)).toEqual({w: 320, h: 280});
+    expect(newPhotoSize({width: 100, height: 1000}, false)).toEqual({w: 320, h: 480});
+  });
+
+  it('reads every kind, on the board or in a carousel, and leaves out what it cannot show', () => {
+    expect(parseStoredItem('note', {kind: 'text', text: 'Rest', color: 'green', tags: ['a'], ...PLACED})).toEqual({
       id: 'note',
       kind: 'text',
       text: 'Rest',
@@ -57,7 +122,7 @@ describe('board items', () => {
       tags: ['a'],
       ...PLACED,
     });
-    expect(parsePlacedItem('psalm', {kind: 'verse', startVerse: '19023001', endVerse: '19023001', ...PLACED})).toEqual({
+    expect(parseStoredItem('psalm', {kind: 'verse', startVerse: '19023001', endVerse: '19023001', ...PLACED})).toEqual({
       id: 'psalm',
       kind: 'verse',
       startVerse: '19023001',
@@ -65,10 +130,22 @@ describe('board items', () => {
       tags: [],
       ...PLACED,
     });
-    expect(parsePlacedItem('video', {kind: 'video', provider: 'vimeo', videoId: '1', tags: [], ...PLACED})).toBeNull();
     expect(
-      parsePlacedItem('inside', {kind: 'text', text: 'Rest', color: 'green', tags: [], carouselId: 'c', position: 1}),
+      parseStoredItem('song', {
+        kind: 'video',
+        provider: 'youtube',
+        videoId: 'dQw4w9WgXcQ',
+        tags: ['music'],
+        carouselId: 'waters',
+        position: 0,
+      }),
+    ).toEqual(VIDEO);
+    expect(parseStoredItem('lake', {...PHOTO, id: undefined})).toEqual(PHOTO);
+    expect(parseStoredItem('bad', {kind: 'video', provider: 'vimeo', videoId: '../x', tags: [], ...PLACED})).toBeNull();
+    expect(
+      parseStoredItem('nested', {kind: 'carousel', title: 'x', tags: [], carouselId: 'c', position: 1}),
     ).toBeNull();
+    expect(parseStoredItem('nowhere', {kind: 'text', text: 'Rest', color: 'green', tags: []})).toBeNull();
   });
 });
 
@@ -84,6 +161,7 @@ describe('board previews', () => {
       ['psalm', 'paper'],
       ['note', 'blue'],
     ]);
+    expect(previewBlocks([CAROUSEL]).map(({look}) => look)).toEqual(['paper']);
     // 720 by 220 board pixels: the width fills the preview inside its margins.
     const [first, last] = blocks;
 

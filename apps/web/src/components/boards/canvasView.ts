@@ -27,6 +27,9 @@ export const KEY_STEP = 16;
 /** Where the board starts: its origin a little in from the top left, at full size. */
 export const START_VIEW: CanvasView = {pan: {x: 70, y: 36}, zoom: 1};
 
+/** On a phone, zoomed out, so more of the board fits on its narrow screen. */
+export const PHONE_START_VIEW: CanvasView = {pan: {x: -4, y: 24}, zoom: 0.6};
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }

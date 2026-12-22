@@ -75,7 +75,7 @@ export function TagField({tags, onChange, suggestions}: TagFieldProps) {
       <p className={classes.help} id="item-tag-help">
         {isFull
           ? 'An item can have up to 10 tags. Remove one to add another.'
-          : 'Search on the board finds items by their tags, as well as their text and references.'}
+          : 'Search on the board finds items by their tags, as well as their text, captions and references.'}
       </p>
       {offered.length > 0 && (
         <div className={classes.suggestions}>

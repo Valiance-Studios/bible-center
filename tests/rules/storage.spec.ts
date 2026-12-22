@@ -67,8 +67,15 @@ describe('board photos', () => {
     await assertFails(getBytes(ref(storageFor(ALICE, false), 'boards/psalm/sheep')));
   });
 
-  it('turns away a blocked account’s uploads', async () => {
-    await assertFails(upload(storageFor(NEWT), 'boards/newts/photo', 1000));
+  // Uploads leave out the blocked check, to keep to two Firestore reads (see storage.rules); firestore.rules refuses a
+  // blocked account the photo items uploads need, which boards.spec.ts covers.
+  it('lets a blocked account only replace a photo it has, within its reservation, and not delete it', async () => {
+    const storage = storageFor(NEWT);
+
+    await assertSucceeds(upload(storage, 'boards/newts/photo', 1000));
+    await assertFails(upload(storage, 'boards/newts/photo', 1001));
+    await assertFails(upload(storage, 'boards/newts/missing', 10));
+    await assertFails(deleteObject(ref(storage, 'boards/newts/photo')));
   });
 
   it('holds nothing outside boards', async () => {

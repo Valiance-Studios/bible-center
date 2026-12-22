@@ -1,0 +1,13 @@
+[
+  {
+    "origin": [
+      "https://vs-bible-center-dev.web.app",
+      "https://vs-bible-center-dev.firebaseapp.com",
+      "https://vs-bible-center.web.app",
+      "https://vs-bible-center.firebaseapp.com",
+      "http://localhost:5173"
+    ],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  }
+]
