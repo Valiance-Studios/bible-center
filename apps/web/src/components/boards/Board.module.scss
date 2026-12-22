@@ -484,6 +484,196 @@ a.verseReference:hover {
   color: var(--bc-rubric);
 }
 
+.mainTool {
+  composes: tool;
+  color: var(--bc-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.toolShort {
+  display: none;
+}
+
+// A board link's four tools, on a phone: short labels, no icons, closer together.
+@media (max-width: $phone-width) {
+  .compactTools {
+    gap: 2px;
+
+    .tool {
+      padding: 0 10px;
+    }
+
+    svg {
+      display: none;
+    }
+  }
+
+  .toolLong {
+    display: none;
+  }
+
+  .toolShort {
+    display: inline;
+  }
+}
+
+// A board link
+
+.linkPreview {
+  flex: 1 1 auto;
+  min-height: 0;
+  border-bottom: 1px solid var(--bc-line);
+}
+
+.linkBody {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 12px 14px;
+}
+
+.linkText {
+  flex: 1;
+  min-width: 0;
+}
+
+.linkKind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bc-muted);
+  font-size: 13px;
+}
+
+.linkTitle {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--bc-ink);
+  font-family: 'Literata', serif;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-decoration: underline;
+  text-decoration-color: var(--bc-line);
+  text-decoration-thickness: 2px;
+  text-overflow: ellipsis;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration-color: currentcolor;
+  }
+}
+
+.linkMeta {
+  margin: 2px 0 0;
+  color: var(--bc-muted);
+  font-size: 13px;
+}
+
+.linkGo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--bc-accent);
+}
+
+.linkProblem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 16px;
+  overflow: auto;
+}
+
+.linkProblemText {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+// The board link form's list of boards
+
+.linkField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+  }
+}
+
+.linkList {
+  border: 1px solid var(--bc-line);
+  border-radius: 8px;
+  background: var(--bc-field);
+}
+
+.linkChoice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+
+  & + & {
+    border-top: 1px solid var(--bc-line);
+  }
+
+  &[data-checked] {
+    background: var(--bc-panel);
+  }
+}
+
+.linkMini {
+  flex: none;
+  width: 72px;
+  height: 45px;
+  border: 1px solid var(--bc-line);
+  border-radius: 4px;
+  background-size: 8px 8px;
+}
+
+.linkChoiceTitle {
+  display: block;
+  overflow: hidden;
+  font-family: 'Literata', serif;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.noMatch {
+  margin: 0;
+  padding: 16px;
+  color: var(--bc-muted);
+  font-size: 14px;
+}
+
+.goneLink {
+  border-style: dashed;
+  border-color: var(--bc-muted);
+  background: var(--bc-page);
+  box-shadow: none;
+}
+
 .resize {
   position: absolute;
   z-index: 3;

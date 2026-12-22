@@ -2,6 +2,7 @@ import type {KeyboardEvent} from 'react';
 import type {PhotoContent, VerseContent, VideoContent} from '@bible-center/core';
 import type {TranslationProvider} from '@/bible/translations';
 import type {ChildContent, PlacedItem, SlotItem} from '@/firebase/boardItems';
+import type {LinkedBoards, LinkTarget} from './useLinkedBoards';
 
 import {useState} from 'react';
 import {Link} from 'react-router';
@@ -9,6 +10,9 @@ import {referenceOf} from '@bible-center/core';
 import {Loader, UnstyledButton} from '@mantine/core';
 import {referencePath} from '@/bible/paths';
 import {useSpanText} from '@/bible/useSpanText';
+import {boardPath} from './boardPaths';
+import {BoardPreview} from './BoardPreview';
+import {editedOn, itemCount} from './boardWords';
 import {KEY_STEP} from './canvasView';
 import {ITEM_KIND_NAMES, itemLabel, itemSummary, verseItemReference} from './itemWords';
 import {BlobImage} from './BlobImage';
@@ -35,6 +39,8 @@ interface BoardItemViewProps {
   /** For a carousel: its items, and which it shows. */
   carousel?: CarouselShown;
   translation: TranslationProvider;
+  /** The owner's boards, for a board link's card. */
+  linkedBoards: LinkedBoards;
   isSelected: boolean;
   /** The board's zoom, so the tools above a selected item stay the same size on screen. */
   zoom: number;
@@ -209,6 +215,109 @@ function ItemBody({
   }
 }
 
+const BoardIcon = (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="3" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <path d="M14 17.5h7M17.5 14v7" />
+  </svg>
+);
+
+function GoIcon({size}: {size: number}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+const LINK_PROBLEMS: Record<Exclude<LinkTarget, {board: unknown}>['problem'], string> = {
+  loading: '',
+  failed: 'The linked board could not be loaded. Check your connection and try again.',
+  deleted: 'The board this linked to was deleted. Choose another with Edit, or delete this link.',
+};
+
+/** A board link: the linked board's picture, its title, which opens it, and its item count and last edit. */
+function BoardLinkBody({target}: {target: LinkTarget}) {
+  const [now] = useState(() => new Date());
+
+  if ('problem' in target) {
+    return (
+      <div className={classes.linkProblem}>
+        <span className={classes.linkKind}>
+          {BoardIcon}
+          Board
+        </span>
+        {target.problem === 'loading' ? (
+          <Loader size="sm" aria-label="Loading the linked board" />
+        ) : (
+          <p className={classes.linkProblemText}>{LINK_PROBLEMS[target.problem]}</p>
+        )}
+      </div>
+    );
+  }
+
+  const {board} = target;
+
+  return (
+    <>
+      <BoardPreview boardId={board.id} itemCount={board.itemCount} className={classes.linkPreview} />
+      <div className={classes.linkBody}>
+        <div className={classes.linkText}>
+          <span className={classes.linkKind}>
+            {BoardIcon}
+            Board
+          </span>
+          <Link className={classes.linkTitle} to={boardPath(board.id)}>
+            {board.title}
+          </Link>
+          <p className={classes.linkMeta}>
+            {itemCount(board.itemCount)} · edited {editedOn(board.updatedAt, now)}
+          </p>
+        </div>
+        <span className={classes.linkGo}>
+          <GoIcon size={20} />
+        </span>
+      </div>
+    </>
+  );
+}
+
+/** A tool's label, shortened on a phone where a board link's four tools need the room. */
+function ToolText({long, short}: {long: string; short?: string}) {
+  if (!short) {
+    return long;
+  }
+
+  return (
+    <>
+      <span className={classes.toolLong}>{long}</span>
+      <span className={classes.toolShort}>{short}</span>
+    </>
+  );
+}
+
 /** A carousel: its title, the item it shows, and arrows and dots that step through them, wrapping around. */
 function CarouselBody({
   boardId,
@@ -272,9 +381,21 @@ function CarouselBody({
 }
 
 /** One item on the board. Selecting it shows its tools and the handle that resizes it. */
-export function BoardItemView({boardId, item, carousel, translation, isSelected, zoom, actions}: BoardItemViewProps) {
-  const label = itemLabel(item);
-  const tint = item.kind === 'text' ? tintClass(item.color) : '';
+export function BoardItemView({
+  boardId,
+  item,
+  carousel,
+  translation,
+  linkedBoards,
+  isSelected,
+  zoom,
+  actions,
+}: BoardItemViewProps) {
+  const target = item.kind === 'boardLink' ? linkedBoards.targetOf(item.linkedBoardId) : null;
+  const isGone = target !== null && 'problem' in target && target.problem === 'deleted';
+  const label = isGone ? 'Board link to a deleted board' : itemLabel(item, linkedBoards.titles);
+  const tint = item.kind === 'text' ? tintClass(item.color) : isGone ? classes.goneLink : '';
+  const isLink = target !== null;
   const counterZoom = {transform: `scale(${(1 / zoom).toFixed(3)})`};
 
   function keyChange(event: KeyboardEvent, resizeOnly: boolean) {
@@ -321,7 +442,9 @@ export function BoardItemView({boardId, item, carousel, translation, isSelected,
       )}
 
       <div className={classes.clip}>
-        {item.kind === 'carousel' ? (
+        {target ? (
+          <BoardLinkBody target={target} />
+        ) : item.kind === 'carousel' ? (
           <CarouselBody
             boardId={boardId}
             title={item.title}
@@ -329,19 +452,32 @@ export function BoardItemView({boardId, item, carousel, translation, isSelected,
             translation={translation}
           />
         ) : (
-          <ItemBody boardId={boardId} itemId={item.id} content={item} translation={translation} />
+          item.kind !== 'boardLink' && (
+            <ItemBody boardId={boardId} itemId={item.id} content={item} translation={translation} />
+          )
         )}
       </div>
 
       {actions && isSelected && (
         <>
-          <div className={classes.tools} role="toolbar" aria-label={`Actions for ${label}`} style={counterZoom}>
+          <div
+            className={[classes.tools, isLink ? classes.compactTools : ''].join(' ')}
+            role="toolbar"
+            aria-label={`Actions for ${label}`}
+            style={counterZoom}
+          >
+            {target && 'board' in target && (
+              <Link className={classes.mainTool} to={boardPath(target.board.id)}>
+                <GoIcon size={16} />
+                Open board
+              </Link>
+            )}
             <UnstyledButton className={classes.tool} onClick={actions.onEdit}>
               {PencilIcon}
-              Edit and tag
+              <ToolText long="Edit and tag" short={isLink ? 'Edit' : undefined} />
             </UnstyledButton>
             <UnstyledButton className={classes.tool} onClick={actions.onFront}>
-              Bring to front
+              <ToolText long="Bring to front" short={isLink ? 'Front' : undefined} />
             </UnstyledButton>
             <UnstyledButton className={classes.dangerTool} onClick={actions.onDelete}>
               Delete

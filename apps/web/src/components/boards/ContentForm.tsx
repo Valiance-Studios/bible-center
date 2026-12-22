@@ -3,7 +3,6 @@ import type {HighlightColor} from '@bible-center/core';
 import type {TranslationProvider} from '@/bible/translations';
 import type {ChildContent} from '@/firebase/boardItems';
 import type {PreparedPhoto} from './photoFile';
-import type {SaveFailureKind} from './SaveFailure';
 
 import {useState} from 'react';
 
@@ -26,9 +25,10 @@ import {HIGHLIGHT_COLOR_NAMES, highlightCssColor} from '@/components/highlightCo
 import {BlobImage} from './BlobImage';
 import {verseItemReference} from './itemWords';
 import {megabytes, PhotoFileError, photoProblemText, preparePhoto} from './photoFile';
-import {PHOTOS_FULL_TEXT, SaveFailure, saveFailureOf} from './SaveFailure';
+import {PHOTOS_FULL_TEXT, SaveFailure} from './SaveFailure';
 import {TagField} from './TagField';
 import {tintClass} from './tints';
+import {useFormSave} from './useFormSave';
 import {usePhotoFile} from './usePhotoFile';
 import {VersePassage} from './VersePassage';
 import {VideoStill} from './VideoStill';
@@ -184,8 +184,7 @@ export function ContentForm({
   const [photoProblem, setPhotoProblem] = useState<string | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
   const [tags, setTags] = useState(start?.tags ?? []);
-  const [isSaving, setIsSaving] = useState(false);
-  const [failure, setFailure] = useState<SaveFailureKind | null>(null);
+  const {isSaving, failure, save: run} = useFormSave();
   const {
     span,
     title,
@@ -259,18 +258,8 @@ export function ContentForm({
   }
 
   async function save() {
-    if (!content) {
-      return;
-    }
-
-    setFailure(null);
-    setIsSaving(true);
-
-    try {
-      await onSubmit(content, tags, chosen);
-    } catch (error) {
-      setFailure(await saveFailureOf(error));
-      setIsSaving(false);
+    if (content) {
+      await run(() => onSubmit(content, tags, chosen));
     }
   }
 

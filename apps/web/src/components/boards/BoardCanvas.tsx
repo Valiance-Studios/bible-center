@@ -4,6 +4,7 @@ import type {TranslationProvider} from '@/bible/translations';
 import type {PlacedItem, SlotItem} from '@/firebase/boardItems';
 import type {KeyChange} from './BoardItemView';
 import type {CanvasView, Size} from './canvasView';
+import type {LinkedBoards} from './useLinkedBoards';
 
 import {useRef, useState} from 'react';
 import {UnstyledButton} from '@mantine/core';
@@ -45,6 +46,8 @@ interface BoardCanvasProps {
   carouselIndexes: Readonly<Record<string, number>>;
   onCarouselShow: (carouselId: string, index: number) => void;
   translation: TranslationProvider;
+  /** The owner's boards, for the cards of board links. */
+  linkedBoards: LinkedBoards;
   view: CanvasView;
   setView: Dispatch<SetStateAction<CanvasView>>;
   viewportRef: (element: HTMLElement | null) => void;
@@ -120,6 +123,7 @@ export function BoardCanvas({
   carouselIndexes,
   onCarouselShow,
   translation,
+  linkedBoards,
   view,
   setView,
   viewportRef,
@@ -289,6 +293,7 @@ export function BoardCanvas({
                 : undefined
             }
             translation={translation}
+            linkedBoards={linkedBoards}
             isSelected={item.id === selectedId}
             zoom={view.zoom}
             actions={

@@ -53,6 +53,7 @@ const TEXT = {kind: 'text', text: 'Notice the shift from He to You.', color: 'ye
 const VERSE = {kind: 'verse', startVerse: '19023001', endVerse: '19023003'};
 const VIDEO = {kind: 'video', provider: 'youtube', videoId: 'dQw4w9WgXcQ', caption: 'A sung setting'};
 const CAROUSEL = {kind: 'carousel', title: 'Quiet waters'};
+const LINK = {kind: 'boardLink', linkedBoardId: 'kids'};
 
 function photo(bytes: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {kind: 'photo', bytes, contentType: 'image/jpeg', alt: 'Sheep on a hillside', ...overrides};
@@ -119,8 +120,11 @@ function removeItem(db: Firestore, uid: string, boardId: string, itemId: string,
 }
 
 useRulesTestEnvironment(async (db) => {
-  await setDoc(doc(db, 'users', ALICE), {boardCount: 2, photoBytes: 2 * MEGABYTE});
-  await setDoc(doc(db, 'boards', 'psalm'), {...newBoard(ALICE), itemCount: 3});
+  await setDoc(doc(db, 'users', ALICE), {boardCount: 3, photoBytes: 2 * MEGABYTE});
+  await setDoc(doc(db, 'boards', 'psalm'), {...newBoard(ALICE), itemCount: 4});
+  await setDoc(doc(db, 'boards', 'kids'), newBoard(ALICE, {title: 'Advent with the kids'}));
+  // A link to a board since deleted.
+  await setDoc(doc(db, 'boards', 'psalm', 'items', 'gone'), newItem({...LINK, linkedBoardId: 'deleted'}));
   await setDoc(doc(db, 'boards', 'psalm', 'items', 'note'), newItem(TEXT));
   await setDoc(doc(db, 'boards', 'psalm', 'items', 'sheep'), newItem(photo(2 * MEGABYTE)));
   await setDoc(doc(db, 'boards', 'psalm', 'items', 'waters'), newItem(CAROUSEL));
@@ -187,6 +191,7 @@ describe('board items', () => {
     await assertSucceeds(addItem(db, ALICE, 'psalm', 'video', newItem(VIDEO)));
     await assertSucceeds(addItem(db, ALICE, 'psalm', 'carousel', newItem(CAROUSEL)));
     await assertSucceeds(addItem(db, ALICE, 'psalm', 'photo', newItem(photo(MEGABYTE, {caption: 'At dawn'}))));
+    await assertSucceeds(addItem(db, ALICE, 'psalm', 'link', newItem(LINK)));
     await assertSucceeds(getDocs(itemsOf(db, 'psalm')));
   });
 
@@ -240,6 +245,11 @@ describe('board items', () => {
     ['a photo over 10 MB', photo(10 * MEGABYTE + 1)],
     ['a photo of another type', photo(MEGABYTE, {contentType: 'image/svg+xml'})],
     ['an untitled carousel', {...CAROUSEL, title: ''}],
+    ['a link to the board itself', {...LINK, linkedBoardId: 'psalm'}],
+    ["a link to someone else's board", {...LINK, linkedBoardId: 'bobs'}],
+    ['a link to a board that does not exist', {...LINK, linkedBoardId: 'missing'}],
+    ['a link with a malformed board id', {...LINK, linkedBoardId: 'advent/items'}],
+    ['a link with other fields', {...LINK, title: 'Advent'}],
   ])('refuses %s', async (_, content) => {
     await assertFails(addItem(dbFor(ALICE), ALICE, 'psalm', 'bad', newItem(content)));
   });
@@ -278,6 +288,7 @@ describe('board items', () => {
 
     await assertSucceeds(addItem(db, ALICE, 'psalm', 'inside', newItem(VERSE, slot)));
     await assertFails(addItem(db, ALICE, 'psalm', 'nested', newItem(CAROUSEL, slot)));
+    await assertFails(addItem(db, ALICE, 'psalm', 'linked', newItem(LINK, slot)));
     await assertFails(addItem(db, ALICE, 'psalm', 'notcarousel', newItem(VERSE, {carouselId: 'note', position: 1})));
     await assertFails(addItem(db, ALICE, 'psalm', 'nowhere', newItem(VERSE, {carouselId: 'missing', position: 1})));
     await assertFails(addItem(db, ALICE, 'psalm', 'both', newItem(VERSE, {...PLACED, ...slot})));
@@ -295,6 +306,18 @@ describe('board items', () => {
     await assertFails(updateDoc(note, {x: 500}));
   });
 
+  it('lets a link to a deleted board be moved, tagged and deleted, and pointed only at the owner’s boards', async () => {
+    const db = dbFor(ALICE);
+    const gone = doc(itemsOf(db, 'psalm'), 'gone');
+
+    await assertSucceeds(updateDoc(gone, {x: 400, tags: ['christmas'], updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(gone, {linkedBoardId: 'bobs', updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(gone, {linkedBoardId: 'missing', updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(gone, {linkedBoardId: 'psalm', updatedAt: serverTimestamp()}));
+    await assertSucceeds(updateDoc(gone, {linkedBoardId: 'kids', updatedAt: serverTimestamp()}));
+    await assertSucceeds(removeItem(db, ALICE, 'psalm', 'gone'));
+  });
+
   it('marks the board edited in the same write as an item changes, as the board page does', async () => {
     const db = dbFor(ALICE);
     const batch = writeBatch(db);
@@ -307,7 +330,7 @@ describe('board items', () => {
     const counted = writeBatch(db);
 
     counted.update(doc(itemsOf(db, 'psalm'), 'note'), {x: 140, updatedAt: serverTimestamp()});
-    counted.update(doc(boardsOf(db), 'psalm'), {itemCount: 4, updatedAt: serverTimestamp()});
+    counted.update(doc(boardsOf(db), 'psalm'), {itemCount: 5, updatedAt: serverTimestamp()});
     await assertFails(counted.commit());
   });
 

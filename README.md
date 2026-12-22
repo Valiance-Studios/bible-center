@@ -2,7 +2,7 @@
 
 A free, one-stop Bible resource: read the Bible, search it, study the original languages, memorize it, and see what Scripture says about a topic.
 
-Anyone can read, search, study and practice without an account. Signing in, free for anyone with an email address, adds highlights, bookmarks, notes, a memory list and voting on topics.
+Anyone can read, search, study and practice without an account. Signing in, free for anyone with an email address, adds highlights, bookmarks, notes, a memory list, boards and voting on topics.
 
 > **Use it at [vs-bible-center.web.app](https://vs-bible-center.web.app).** See [Project Status](ARCHITECTURE.md#project-status) for what comes next.
 
@@ -15,8 +15,9 @@ Anyone can read, search, study and practice without an account. Signing in, free
 - **Study** the Hebrew and Greek behind the English.
 - **Memorize** verses with flash cards and fading words, and keep a memory list when signed in.
 - **Explore topics** by asking "What does the Bible say about ___?", with results ranked by community upvotes.
+- **Gather** photos, videos, notes, verses and carousels on boards when signed in, tag and search them, and link one board to another.
 
-Planned after the first release: boards to gather related photos, notes and videos, and AI suggestions for topics with few verses.
+Planned next: AI suggestions for topics with few verses.
 
 ## Contributing
 

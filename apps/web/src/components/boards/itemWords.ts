@@ -5,6 +5,11 @@ import type {ItemContent, PlacedItem, SlotItem} from '@/firebase/boardItems';
 import {formatReference, referenceOf} from '@bible-center/core';
 import {VIDEO_PROVIDER_NAMES} from './videoLinks';
 
+/** The titles of the owner's boards by id, for naming and searching board links. */
+export type BoardTitles = ReadonlyMap<string, string>;
+
+const NO_TITLES: BoardTitles = new Map();
+
 /** Each kind's name, as the board and its search results label items. */
 export const ITEM_KIND_NAMES: Record<BoardItemKind, string> = {
   photo: 'Photo',
@@ -12,6 +17,7 @@ export const ITEM_KIND_NAMES: Record<BoardItemKind, string> = {
   text: 'Text',
   verse: 'Verse',
   carousel: 'Carousel',
+  boardLink: 'Board link',
 };
 
 /** How large a new item of each kind starts. A photo's height follows its shape (see `newPhotoSize`). */
@@ -21,6 +27,7 @@ export const NEW_ITEM_SIZES: Record<BoardItemKind, Size> = {
   text: {w: 260, h: 170},
   verse: {w: 320, h: 220},
   carousel: {w: 380, h: 360},
+  boardLink: {w: 300, h: 250},
 };
 
 /** Room under a photo for its caption. */
@@ -47,10 +54,10 @@ export function verseItemReference(item: {startVerse: string; endVerse: string})
 }
 
 /**
- * A short way to name an item: a verse's reference, a note's first line, a carousel's title, or a photo's or
- * video's caption, else a photo's description or the video's provider.
+ * A short way to name an item: a verse's reference, a note's first line, a carousel's title, a linked board's title,
+ * or a photo's or video's caption, else a photo's description or the video's provider.
  */
-export function itemSummary(item: ItemContent): string {
+export function itemSummary(item: ItemContent, titles: BoardTitles = NO_TITLES): string {
   switch (item.kind) {
     case 'verse':
       return verseItemReference(item);
@@ -58,6 +65,8 @@ export function itemSummary(item: ItemContent): string {
       return item.text.split('\n')[0] ?? '';
     case 'carousel':
       return item.title;
+    case 'boardLink':
+      return titles.get(item.linkedBoardId) ?? 'another board';
     case 'photo':
       return item.caption || item.alt;
     case 'video':
@@ -66,12 +75,12 @@ export function itemSummary(item: ItemContent): string {
 }
 
 /** How an item is named to assistive technology, such as "Verse: Psalm 23:1–3". */
-export function itemLabel(item: ItemContent): string {
-  return `${ITEM_KIND_NAMES[item.kind]}: ${itemSummary(item)}`;
+export function itemLabel(item: ItemContent, titles: BoardTitles = NO_TITLES): string {
+  return `${ITEM_KIND_NAMES[item.kind]}: ${itemSummary(item, titles)}`;
 }
 
-/** What search looks at besides tags: text, captions, verse references and carousel titles. */
-function searchText(item: ItemContent): string {
+/** What search looks at besides tags: text, captions, verse references, carousel titles and linked boards' titles. */
+function searchText(item: ItemContent, titles: BoardTitles): string {
   switch (item.kind) {
     case 'verse':
       return verseItemReference(item).toLowerCase();
@@ -79,14 +88,16 @@ function searchText(item: ItemContent): string {
       return item.text.toLowerCase();
     case 'carousel':
       return item.title.toLowerCase();
+    case 'boardLink':
+      return (titles.get(item.linkedBoardId) ?? '').toLowerCase();
     case 'photo':
     case 'video':
       return (item.caption ?? '').toLowerCase();
   }
 }
 
-function matches(item: ItemContent & {tags: string[]}, term: string): boolean {
-  return item.tags.some((tag) => tag.includes(term)) || searchText(item).includes(term);
+function matches(item: ItemContent & {tags: string[]}, term: string, titles: BoardTitles): boolean {
+  return item.tags.some((tag) => tag.includes(term)) || searchText(item, titles).includes(term);
 }
 
 /** The search as it is matched: trimmed and lowercase. */
@@ -100,7 +111,12 @@ export type SearchResult =
   | {item: SlotItem; carousel: PlacedItem; index: number};
 
 /** The items whose tags, text, caption, reference or title hold the search term, in board order. */
-export function searchItems(items: readonly PlacedItem[], slots: readonly SlotItem[], query: string): SearchResult[] {
+export function searchItems(
+  items: readonly PlacedItem[],
+  slots: readonly SlotItem[],
+  query: string,
+  titles: BoardTitles = NO_TITLES,
+): SearchResult[] {
   const term = searchTerm(query);
 
   if (!term) {
@@ -108,7 +124,7 @@ export function searchItems(items: readonly PlacedItem[], slots: readonly SlotIt
   }
 
   return items.flatMap((item): SearchResult[] => {
-    const own: SearchResult[] = matches(item, term) ? [{item}] : [];
+    const own: SearchResult[] = matches(item, term, titles) ? [{item}] : [];
 
     if (item.kind !== 'carousel') {
       return own;
@@ -117,7 +133,7 @@ export function searchItems(items: readonly PlacedItem[], slots: readonly SlotIt
     return [
       ...own,
       ...childrenIn(slots, item.id).flatMap((child, index) =>
-        matches(child, term) ? [{item: child, carousel: item, index}] : [],
+        matches(child, term, titles) ? [{item: child, carousel: item, index}] : [],
       ),
     ];
   });
@@ -132,6 +148,10 @@ export function boardTags(items: readonly PlacedItem[], slots: readonly SlotItem
 export function whatDeletingTakes(item: PlacedItem, carouselItems: readonly SlotItem[]): string {
   if (item.kind === 'photo') {
     return 'The photo is removed from the board and deleted.';
+  }
+
+  if (item.kind === 'boardLink') {
+    return 'The link is removed from this board. The board it opens is not deleted.';
   }
 
   if (item.kind !== 'carousel') {

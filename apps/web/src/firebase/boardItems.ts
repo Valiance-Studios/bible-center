@@ -27,10 +27,10 @@ import {db} from './index';
 import {fetchFromServer} from './serverQuery';
 import {readUserRecord, userRecordRef} from './userRecord';
 
-/** What an item holds: a photo, a video, text, a verse or a carousel. */
+/** What an item holds: a photo, a video, text, a verse, a carousel or a link to another board. */
 export type ItemContent = BoardItemContent;
 
-/** What an item in a carousel holds: anything but another carousel. */
+/** What an item in a carousel holds: anything but another carousel or a board link. */
 export type ChildContent = CarouselItemContent;
 
 /** An item on the board itself, where it sits and what it holds. */
@@ -109,6 +109,8 @@ function contentFields(content: ItemContent, isUpdate: boolean): DocumentData {
       return {kind: 'verse', startVerse: content.startVerse, endVerse: content.endVerse};
     case 'carousel':
       return {kind: 'carousel', title: content.title};
+    case 'boardLink':
+      return {kind: 'boardLink', linkedBoardId: content.linkedBoardId};
   }
 }
 
@@ -150,6 +152,10 @@ function parseContent(data: DocumentData): ItemContent | null {
     return {kind, title: data.title};
   }
 
+  if (kind === 'boardLink' && typeof data.linkedBoardId === 'string') {
+    return {kind, linkedBoardId: data.linkedBoardId};
+  }
+
   return null;
 }
 
@@ -163,7 +169,7 @@ export function parseStoredItem(id: string, data: DocumentData): StoredItem | nu
   }
 
   if (typeof data.carouselId === 'string' && typeof data.position === 'number') {
-    return content.kind === 'carousel'
+    return content.kind === 'carousel' || content.kind === 'boardLink'
       ? null
       : {id, tags, ...content, carouselId: data.carouselId, position: data.position};
   }

@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import type {BoardItemKind, CarouselContent} from '@bible-center/core';
 import type {KeyChange} from '@/components/boards/BoardItemView';
-import type {ChildContent, PlacedItem} from '@/firebase/boardItems';
+import type {ItemContent, PlacedItem} from '@/firebase/boardItems';
 import type {PreparedPhoto} from '@/components/boards/photoFile';
 import type {SearchResult} from '@/components/boards/itemWords';
 
@@ -15,6 +15,7 @@ import {SupportContact} from '@/components/SupportContact';
 import {ThemeToggle} from '@/components/ThemeToggle';
 import {TranslationSelect} from '@/components/TranslationSelect';
 import {BoardCanvas} from '@/components/boards/BoardCanvas';
+import {BoardLinkEditor} from '@/components/boards/BoardLinkEditor';
 import {BOARDS_PATH} from '@/components/boards/boardPaths';
 import {BoardSearch} from '@/components/boards/BoardSearch';
 import {CarouselEditor} from '@/components/boards/CarouselEditor';
@@ -27,6 +28,7 @@ import {boardTags, childrenIn, ITEM_KIND_NAMES, NEW_ITEM_SIZES, newPhotoSize} fr
 import {ItemsFullText} from '@/components/boards/SaveFailure';
 import {useBoard} from '@/components/boards/useBoard';
 import {useCanvasView} from '@/components/boards/useCanvasView';
+import {useLinkedBoards} from '@/components/boards/useLinkedBoards';
 import {useAuthStore} from '@/stores/auth';
 import {useTranslationStore} from '@/stores/translation';
 import classes from '@/components/boards/Board.module.scss';
@@ -84,6 +86,11 @@ const ADDABLE: {kind: BoardItemKind; description: string; icon: ReactNode}[] = [
         <path d="M3 8v8M21 8v8" />
       </>
     ),
+  },
+  {
+    kind: 'boardLink',
+    description: 'Opens another of your boards',
+    icon: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17.5h7M17.5 14v7" />,
   },
 ];
 
@@ -273,6 +280,10 @@ function BoardView({boardId}: {boardId: string}) {
   const [notice, setNotice] = useState('');
   const [carouselIndexes, setCarouselIndexes] = useState<Record<string, number>>({});
   const {items, slots} = board;
+  const linkedBoards = useLinkedBoards(
+    board.board?.ownerId ?? '',
+    editor?.kind === 'boardLink' || items.some(({kind}) => kind === 'boardLink'),
+  );
   const topZ = items.reduce((highest, {z}) => Math.max(highest, z), 0);
 
   if (board.isLoading) {
@@ -334,7 +345,7 @@ function BoardView({boardId}: {boardId: string}) {
     setNotice(`Added the ${ITEM_KIND_NAMES[item.kind].toLowerCase()}. Drag it where you like.`);
   }
 
-  async function save(content: ChildContent, itemTags: string[], photo?: PreparedPhoto) {
+  async function save(content: ItemContent, itemTags: string[], photo?: PreparedPhoto) {
     if (editor?.item) {
       await board.edit(editor.item, content, itemTags, photo);
       setNotice('Saved.');
@@ -374,7 +385,7 @@ function BoardView({boardId}: {boardId: string}) {
         onDelete: (item: PlacedItem) => setDeleting(item),
       };
   const openEditor = (kind: BoardItemKind) => setEditor({kind});
-  const search = <BoardSearch items={items} slots={slots} onPick={pick} />;
+  const search = <BoardSearch items={items} slots={slots} titles={linkedBoards.titles} onPick={pick} />;
   const editingCarousel = editor?.item?.kind === 'carousel' ? editor.item : undefined;
 
   return (
@@ -404,6 +415,7 @@ function BoardView({boardId}: {boardId: string}) {
         carouselIndexes={carouselIndexes}
         onCarouselShow={(id, index) => setCarouselIndexes((current) => ({...current, [id]: index}))}
         translation={translation}
+        linkedBoards={linkedBoards}
         view={canvas.view}
         setView={canvas.setView}
         viewportRef={canvas.viewportRef}
@@ -474,11 +486,22 @@ function BoardView({boardId}: {boardId: string}) {
         />
       )}
 
-      {editor && editor.kind !== 'carousel' && (
+      {editor && editor.kind === 'boardLink' && (
+        <BoardLinkEditor
+          boardId={boardId}
+          item={editor.item?.kind === 'boardLink' ? editor.item : undefined}
+          linkedBoards={linkedBoards}
+          boardTags={tags}
+          onSave={save}
+          onClose={() => setEditor(null)}
+        />
+      )}
+
+      {editor && editor.kind !== 'carousel' && editor.kind !== 'boardLink' && (
         <ItemEditor
           boardId={boardId}
           kind={editor.kind}
-          item={editor.item?.kind === 'carousel' ? undefined : editor.item}
+          item={editor.item?.kind === 'carousel' || editor.item?.kind === 'boardLink' ? undefined : editor.item}
           boardTags={tags}
           translation={translation}
           photoBytes={board.photoBytes}

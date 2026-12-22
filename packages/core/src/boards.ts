@@ -26,7 +26,7 @@ export const BOARD_TEXT_LIMITS = {
   carouselTitle: 80,
 } as const;
 
-export const BOARD_ITEM_KINDS = ['photo', 'video', 'text', 'verse', 'carousel'] as const;
+export const BOARD_ITEM_KINDS = ['photo', 'video', 'text', 'verse', 'carousel', 'boardLink'] as const;
 
 export type BoardItemKind = (typeof BOARD_ITEM_KINDS)[number];
 
@@ -105,10 +105,22 @@ export interface CarouselContent {
   title: string;
 }
 
-export type BoardItemContent = PhotoContent | VideoContent | TextContent | VerseContent | CarouselContent;
+/** A link that opens another of the owner's boards. Only the board's id is kept; its title and picture are read. */
+export interface BoardLinkContent {
+  kind: 'boardLink';
+  linkedBoardId: string;
+}
 
-/** An item that can go in a carousel: anything but another carousel. */
-export type CarouselItemContent = Exclude<BoardItemContent, CarouselContent>;
+export type BoardItemContent =
+  | PhotoContent
+  | VideoContent
+  | TextContent
+  | VerseContent
+  | CarouselContent
+  | BoardLinkContent;
+
+/** An item that can go in a carousel: anything but another carousel or a board link. */
+export type CarouselItemContent = Exclude<BoardItemContent, CarouselContent | BoardLinkContent>;
 
 /** An item, `boards/{boardId}/items/{id}`: on the board itself, or in one of its carousels. */
 export type BoardItem = {id: string; tags: string[]} & (

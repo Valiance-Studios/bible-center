@@ -16,6 +16,7 @@ export type {
   BoardItem,
   BoardItemContent,
   BoardItemKind,
+  BoardLinkContent,
   CarouselContent,
   CarouselItemContent,
   CarouselSlot,
