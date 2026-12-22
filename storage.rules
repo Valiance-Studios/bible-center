@@ -27,8 +27,13 @@ service firebase.storage {
 
       // A photo's item, with its size reserved and its type, is created before its file, which can be no larger and
       // must be that type. Replacing a photo reserves its new size first.
+      //
+      // Storage rules may read at most two Firestore documents per request (the same document read again counts
+      // once); a third fails the request with an error, which the emulator does not copy. So uploads read only the
+      // board and the item, and leave out isBlocked: firestore.rules already refuses a blocked account the photo item
+      // an upload needs. A blocked account can at most swap a photo it already has for one no larger, on a board only
+      // it can see.
       allow create, update: if isOwnerOf(boardId)
-        && !isBlocked()
         && firestore.get(/databases/(default)/documents/boards/$(boardId)/items/$(itemId)).data.kind == 'photo'
         && request.resource.size <= firestore.get(/databases/(default)/documents/boards/$(boardId)/items/$(itemId)).data.bytes
         && request.resource.contentType == firestore.get(/databases/(default)/documents/boards/$(boardId)/items/$(itemId)).data.contentType;

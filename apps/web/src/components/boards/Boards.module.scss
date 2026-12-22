@@ -97,6 +97,17 @@ $wide-width: 1100px;
 }
 
 // The board's dotted paper, with a few of its items drawn on it.
+// A photo and a video are drawn as plain blocks in the preview, a green and a near-black.
+:global([data-mantine-color-scheme='light']) .cardPreview {
+  --boards-photo: #a9c495;
+  --boards-video: #1b2440;
+}
+
+:global([data-mantine-color-scheme='dark']) .cardPreview {
+  --boards-photo: #4e6a45;
+  --boards-video: #05080f;
+}
+
 .cardPreview {
   position: relative;
   overflow: hidden;
@@ -131,6 +142,14 @@ $wide-width: 1100px;
       0 6px 0 var(--bc-line),
       0 12px 0 var(--bc-line);
   }
+}
+
+.photoBlock {
+  background: var(--boards-photo);
+}
+
+.videoBlock {
+  background: var(--boards-video);
 }
 
 .cardBody {

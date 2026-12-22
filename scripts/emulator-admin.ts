@@ -18,6 +18,7 @@ export interface EmulatorAccount {
 interface EmulatorPorts {
   auth: number;
   firestore: number;
+  storage: number;
 }
 
 const env = loadEnv('development', fileURLToPath(new URL('../apps/web', import.meta.url)), 'VITE_');
@@ -30,10 +31,14 @@ if (!projectId.startsWith('demo-')) {
 
 function readEmulatorPorts(): EmulatorPorts {
   const config = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8')) as {
-    emulators: {auth: {port: number}; firestore: {port: number}};
+    emulators: {auth: {port: number}; firestore: {port: number}; storage: {port: number}};
   };
 
-  return {auth: config.emulators.auth.port, firestore: config.emulators.firestore.port};
+  return {
+    auth: config.emulators.auth.port,
+    firestore: config.emulators.firestore.port,
+    storage: config.emulators.storage.port,
+  };
 }
 
 const ports = readEmulatorPorts();
@@ -180,6 +185,7 @@ export interface SeedUserRecord {
   annotationCount?: number;
   memoryVerseCount?: number;
   boardCount?: number;
+  photoBytes?: number;
   lastReportAt?: Date;
   lastTopicAt?: Date;
 }
@@ -381,4 +387,44 @@ export async function savedPlacement(
   const number = (name: string) => Number(document.fields[name]?.integerValue);
 
   return {x: number('x'), y: number('y'), w: number('w'), h: number('h')};
+}
+
+/** Sets how many items a board counts, as if it held that many. */
+export async function setItemCount(boardId: string, itemCount: number): Promise<void> {
+  await request(
+    `${documentsUrl(`boards/${boardId}`)}?updateMask.fieldPaths=itemCount`,
+    {
+      method: 'PATCH',
+      headers: ADMIN_HEADERS,
+      body: JSON.stringify({fields: {itemCount: {integerValue: String(itemCount)}}}),
+    },
+    `set the item count of ${boardId}`,
+  );
+}
+
+/** The size reserved for a user's photos, as their record keeps it. */
+export async function savedPhotoBytes(uid: string): Promise<number> {
+  const document = (await request(documentsUrl(`users/${uid}`), {headers: ADMIN_HEADERS}, `read ${uid}`)) as {
+    fields: Record<string, {integerValue?: string}>;
+  };
+
+  return Number(document.fields.photoBytes?.integerValue ?? 0);
+}
+
+/** A photo's file in the Storage emulator, or null if there is none. */
+export async function storedPhoto(
+  boardId: string,
+  itemId: string,
+): Promise<{size: number; contentType: string} | null> {
+  const bucket = env.VITE_FIREBASE_STORAGE_BUCKET ?? '';
+  const path = encodeURIComponent(`boards/${boardId}/${itemId}`);
+  const response = await fetch(`http://127.0.0.1:${ports.storage}/v0/b/${bucket}/o/${path}`, {headers: ADMIN_HEADERS});
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  const metadata = (await response.json()) as {size: string; contentType: string};
+
+  return {size: Number(metadata.size), contentType: metadata.contentType};
 }

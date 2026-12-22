@@ -1,23 +1,39 @@
 import type {KeyboardEvent} from 'react';
+import type {PhotoContent, VerseContent, VideoContent} from '@bible-center/core';
 import type {TranslationProvider} from '@/bible/translations';
-import type {PlacedItem} from '@/firebase/boardItems';
+import type {ChildContent, PlacedItem, SlotItem} from '@/firebase/boardItems';
 
+import {useState} from 'react';
 import {Link} from 'react-router';
 import {referenceOf} from '@bible-center/core';
-import {UnstyledButton} from '@mantine/core';
+import {Loader, UnstyledButton} from '@mantine/core';
 import {referencePath} from '@/bible/paths';
 import {useSpanText} from '@/bible/useSpanText';
 import {KEY_STEP} from './canvasView';
-import {itemLabel, verseItemReference} from './itemWords';
+import {ITEM_KIND_NAMES, itemLabel, itemSummary, verseItemReference} from './itemWords';
+import {BlobImage} from './BlobImage';
 import {tintClass} from './tints';
+import {usePhotoFile} from './usePhotoFile';
 import {VersePassage} from './VersePassage';
+import {VideoStill} from './VideoStill';
+import {VIDEO_PROVIDER_NAMES, videoEmbedUrl} from './videoLinks';
 import classes from './Board.module.scss';
 
 /** What the keyboard asks of an item: to move or resize by so many board pixels. */
 export type KeyChange = {move: {dx: number; dy: number}} | {resize: {dw: number; dh: number}};
 
+/** A carousel's items, and which one it shows. */
+export interface CarouselShown {
+  items: readonly SlotItem[];
+  index: number;
+  onShow: (index: number) => void;
+}
+
 interface BoardItemViewProps {
+  boardId: string;
   item: PlacedItem;
+  /** For a carousel: its items, and which it shows. */
+  carousel?: CarouselShown;
   translation: TranslationProvider;
   isSelected: boolean;
   /** The board's zoom, so the tools above a selected item stay the same size on screen. */
@@ -67,7 +83,31 @@ const PencilIcon = (
   </svg>
 );
 
-function VerseBody({item, translation}: {item: PlacedItem & {kind: 'verse'}; translation: TranslationProvider}) {
+const PlayIcon = (
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M8 5.5v13l11-6.5z" />
+  </svg>
+);
+
+function ArrowIcon({path}: {path: string}) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+function VerseBody({item, translation}: {item: VerseContent; translation: TranslationProvider}) {
   const {passage} = useSpanText(item, translation);
   const reference = referenceOf(item);
 
@@ -90,8 +130,149 @@ function VerseBody({item, translation}: {item: PlacedItem & {kind: 'verse'}; tra
   );
 }
 
+function PhotoBody({boardId, itemId, photo}: {boardId: string; itemId: string; photo: PhotoContent}) {
+  const {file, isError} = usePhotoFile(boardId, itemId);
+
+  return (
+    <figure className={classes.photo}>
+      <div className={classes.picture}>
+        {file ? (
+          <BlobImage file={file} alt={photo.alt} />
+        ) : isError ? (
+          <p className={classes.pictureProblem}>The photo could not be loaded.</p>
+        ) : (
+          <Loader size="sm" aria-label={`Loading ${photo.alt}`} />
+        )}
+      </div>
+      {photo.caption && <figcaption className={classes.caption}>{photo.caption}</figcaption>}
+    </figure>
+  );
+}
+
+/** A video, shown as a still until Play is pressed, so nothing loads from its provider before then. */
+function VideoBody({video}: {video: VideoContent}) {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const provider = VIDEO_PROVIDER_NAMES[video.provider];
+
+  return (
+    <>
+      <div className={classes.video}>
+        {isPlaying ? (
+          <iframe
+            className={classes.player}
+            src={videoEmbedUrl(video)}
+            title={itemSummary(video)}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        ) : (
+          <>
+            <VideoStill video={video} />
+            <span className={classes.provider}>{provider}</span>
+            <UnstyledButton
+              className={classes.play}
+              aria-label={`Play ${itemSummary(video)}`}
+              onClick={() => setIsPlaying(true)}
+            >
+              {PlayIcon}
+            </UnstyledButton>
+          </>
+        )}
+      </div>
+      {video.caption && <p className={classes.caption}>{video.caption}</p>}
+    </>
+  );
+}
+
+/** What an item shows inside its frame: everything but a carousel, which shows one of these at a time. */
+function ItemBody({
+  boardId,
+  itemId,
+  content,
+  translation,
+}: {
+  boardId: string;
+  itemId: string;
+  content: ChildContent;
+  translation: TranslationProvider;
+}) {
+  switch (content.kind) {
+    case 'text':
+      return <p className={classes.note}>{content.text}</p>;
+    case 'verse':
+      return <VerseBody item={content} translation={translation} />;
+    case 'photo':
+      return <PhotoBody boardId={boardId} itemId={itemId} photo={content} />;
+    case 'video':
+      return <VideoBody video={content} />;
+  }
+}
+
+/** A carousel: its title, the item it shows, and arrows and dots that step through them, wrapping around. */
+function CarouselBody({
+  boardId,
+  title,
+  carousel,
+  translation,
+}: {
+  boardId: string;
+  title: string;
+  carousel: CarouselShown;
+  translation: TranslationProvider;
+}) {
+  const {items, onShow} = carousel;
+  const count = items.length;
+  const index = Math.min(Math.max(carousel.index, 0), Math.max(count - 1, 0));
+  const shown = items[index];
+  const step = (by: number) => onShow((index + by + count) % count);
+
+  return (
+    <>
+      <div className={classes.carouselHead}>
+        <h2 className={classes.carouselTitle}>{title}</h2>
+        {count > 0 && (
+          <span className={classes.carouselPosition}>
+            {index + 1} of {count}
+          </span>
+        )}
+      </div>
+      <div className={[classes.carouselBody, shown?.kind === 'text' ? tintClass(shown.color) : ''].join(' ')}>
+        {shown ? (
+          <ItemBody key={shown.id} boardId={boardId} itemId={shown.id} content={shown} translation={translation} />
+        ) : (
+          <p className={classes.note}>Nothing in this carousel yet.</p>
+        )}
+      </div>
+      {count > 1 && (
+        <div className={classes.carouselFoot}>
+          <UnstyledButton className={classes.arrow} aria-label={`Previous in ${title}`} onClick={() => step(-1)}>
+            <ArrowIcon path="M15 18l-6-6 6-6" />
+          </UnstyledButton>
+          <div className={classes.dots}>
+            {items.map((child, position) => (
+              <UnstyledButton
+                key={child.id}
+                className={classes.dot}
+                aria-label={`${position + 1} of ${count}: ${ITEM_KIND_NAMES[child.kind]}, ${itemSummary(child)}`}
+                aria-current={position === index}
+                onClick={() => onShow(position)}
+              >
+                <span />
+              </UnstyledButton>
+            ))}
+          </div>
+          <UnstyledButton className={classes.arrow} aria-label={`Next in ${title}`} onClick={() => step(1)}>
+            <ArrowIcon path="M9 18l6-6-6-6" />
+          </UnstyledButton>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** One item on the board. Selecting it shows its tools and the handle that resizes it. */
-export function BoardItemView({item, translation, isSelected, zoom, actions}: BoardItemViewProps) {
+export function BoardItemView({boardId, item, carousel, translation, isSelected, zoom, actions}: BoardItemViewProps) {
   const label = itemLabel(item);
   const tint = item.kind === 'text' ? tintClass(item.color) : '';
   const counterZoom = {transform: `scale(${(1 / zoom).toFixed(3)})`};
@@ -140,10 +321,15 @@ export function BoardItemView({item, translation, isSelected, zoom, actions}: Bo
       )}
 
       <div className={classes.clip}>
-        {item.kind === 'text' ? (
-          <p className={classes.note}>{item.text}</p>
+        {item.kind === 'carousel' ? (
+          <CarouselBody
+            boardId={boardId}
+            title={item.title}
+            carousel={carousel ?? {items: [], index: 0, onShow: () => undefined}}
+            translation={translation}
+          />
         ) : (
-          <VerseBody item={item} translation={translation} />
+          <ItemBody boardId={boardId} itemId={item.id} content={item} translation={translation} />
         )}
       </div>
 

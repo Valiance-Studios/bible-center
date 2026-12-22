@@ -1,4 +1,5 @@
 import type {BoardSummary} from '@/firebase/boards';
+import type {PreviewBlock} from './previewBlocks';
 
 import {Link} from 'react-router';
 import {useQuery} from '@tanstack/react-query';
@@ -26,6 +27,19 @@ const MoreIcon = (
   </svg>
 );
 
+function blockClass(look: PreviewBlock['look']): string {
+  switch (look) {
+    case 'paper':
+      return classes.paperBlock ?? '';
+    case 'photo':
+      return classes.photoBlock ?? '';
+    case 'video':
+      return classes.videoBlock ?? '';
+    default:
+      return tintClass(look);
+  }
+}
+
 /** One board on the Boards page. The whole card opens it. */
 export function BoardCard({board, now, onRename, onDelete}: BoardCardProps) {
   // A few items are read for the picture, as the card is shown. Without them it is blank paper.
@@ -43,7 +57,7 @@ export function BoardCard({board, now, onRename, onDelete}: BoardCardProps) {
         {blocks.map((block) => (
           <span
             key={block.id}
-            className={[classes.block, block.look === 'paper' ? classes.paperBlock : tintClass(block.look)].join(' ')}
+            className={[classes.block, blockClass(block.look)].join(' ')}
             style={{
               left: `${block.left}%`,
               top: `${block.top}%`,

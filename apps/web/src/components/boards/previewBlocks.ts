@@ -4,12 +4,20 @@ import type {PlacedItem} from '@/firebase/boardItems';
 /** One item drawn on a board's card, in percent of the preview, with what to paint it. */
 export interface PreviewBlock {
   id: string;
-  /** A note's color, or paper for a verse. */
-  look: HighlightColor | 'paper';
+  /** A note's color, a photo or video, or paper for a verse or carousel. */
+  look: HighlightColor | 'photo' | 'video' | 'paper';
   left: number;
   top: number;
   width: number;
   height: number;
+}
+
+function lookOf(item: PlacedItem): PreviewBlock['look'] {
+  if (item.kind === 'text') {
+    return item.color;
+  }
+
+  return item.kind === 'photo' || item.kind === 'video' ? item.kind : 'paper';
 }
 
 /** The share of the preview left clear around the items, on each side. */
@@ -42,7 +50,7 @@ export function previewBlocks(items: readonly PlacedItem[]): PreviewBlock[] {
     .sort((a, b) => a.z - b.z)
     .map((item) => ({
       id: item.id,
-      look: item.kind === 'text' ? item.color : 'paper',
+      look: lookOf(item),
       left: round(offsetX + (item.x - left) * scale),
       top: round(offsetY + (item.y - top) * scale * PREVIEW_RATIO),
       width: round(item.w * scale),

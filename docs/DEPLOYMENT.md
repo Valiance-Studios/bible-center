@@ -319,6 +319,12 @@ In each project:
 3. **Enforce App Check for Cloud Storage** under App Check > APIs. Nothing else uses the bucket, and the app starts App Check before any Storage request, so it can be enforced from the start.
 4. **Allow the API** on the web API key (see [API Key Restrictions](#api-key-restrictions)).
 5. **Grant the functions their Storage roles** on the bucket (see [Cloud Functions](#cloud-functions)).
+6. **Let the site read photos.** The board reads each photo with `getBlob`, through `storage.rules`, rather than by a download URL, which would let anyone holding it see the photo. A browser makes that request across origins, so the bucket must allow the site's. `storage.cors.json` lists the hosted domains of both projects, and `localhost:5173` for `npm run dev:staging` with a debug token; reads still need the owner's sign-in and App Check. Apply it, and again whenever the file changes:
+
+   ```sh
+   gcloud storage buckets update gs://$PROJECT.firebasestorage.app --cors-file=storage.cors.json
+   gcloud storage buckets describe gs://$PROJECT.firebasestorage.app --format='default(cors_config)'
+   ```
 
 ## Setting Up a Project
 
@@ -327,7 +333,7 @@ Everything a new project needs before its first deploy, in order. Production was
 1. **Billing:** the Blaze plan, which Cloud Functions need, and a budget (see [Abuse Protections](#abuse-protections)).
 2. **Hosting:** the site. Add it to `.firebaserc` under `targets` as `app`, and the project to `scripts/environments.ts`.
 3. **Firestore:** create the `(default)` database in `nam5`, the same location as staging.
-4. **Cloud Storage:** the default bucket in `us-central1`, its service agent's role, and App Check enforcement (see [Cloud Storage](#cloud-storage)).
+4. **Cloud Storage:** the default bucket in `us-central1`, its service agent's role, App Check enforcement, and its CORS setting (see [Cloud Storage](#cloud-storage)).
 5. **Authentication:** turn on Google and Email/Password sign-in, and add the site to Authentication > Settings > Authorized domains.
 6. **Identity Platform:** upgrade, then the password policy, reCAPTCHA for email and password, and two-step sign-in with authenticator apps (see [Identity Platform](#identity-platform)). Then email enumeration protection and the alerts (see [Abuse Protections](#abuse-protections)).
 7. **App Check:** the reCAPTCHA Enterprise key, the web app's registration, and the site key in the env file (see [App Check Setup](#app-check-setup)).

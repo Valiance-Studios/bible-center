@@ -14,7 +14,7 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Design mockups for V1 | Approved |
 | Highlight colors and bookmark collections | Released (#46, #48), with their data migrated in both projects |
 | Simpler collection controls on My verses | Released (#51) |
-| Boards | In progress. The data, rules, `deleteBoard`, the Boards page and the board with text and verses are built; photos, videos, carousels and the phone layout are next. See [Boards](#boards) |
+| Boards | Built: the data, rules, `deleteBoard`, the Boards page, and the board with photos, videos, text, verses and carousels, its limits and its phone layout. The last part is in review; both buckets have their CORS setting. See [Boards](#boards) |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
 
@@ -31,7 +31,7 @@ Last updated December 21, 2026.
 
 V1 is complete. Build what comes after it one branch at a time, from `main` or from the latest unmerged branch, in this order:
 
-1. **Boards;** see [Boards](#boards). The design and its mockups, under "Boards" on the canvas, are approved. They are built in four branches: the data and rules (released), the Boards page (`feature/boards-page`), the board with text, verses, the item form and search (`feature/board`), then photos, videos, carousels, the limit messages and the phone layout. The board's pull request targets `feature/boards-page` and merges first, so the Boards page reaches production only with a board to open. The fourth branch starts from `main` once both are merged.
+1. **Boards;** see [Boards](#boards). The design and its mockups, under "Boards" on the canvas, are approved. They were built in four branches: the data and rules, the Boards page, and the board with text, verses and search are released; photos, videos, carousels, the limit messages and the phone layout are on `feature/board-media`. Both buckets have the CORS setting it needs ([DEPLOYMENT.md](docs/DEPLOYMENT.md#cloud-storage), step 6), applied December 21, 2026.
 2. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
 
 Later, if there is demand: plugins, and embeddings for search by meaning.
@@ -572,12 +572,12 @@ Estimated cost at the time of the decision is about $0.03 per new topic ($4 / $2
 
 ## Boards
 
-Settled with the owner on December 21, 2026; the approved mockups under "Boards" on the canvas show it. The data, its rules, `deleteBoard`, the Boards page and the board with text and verses are built. Photos, videos, carousels, the limit messages and the phone layout come next.
+Settled with the owner on December 21, 2026; the approved mockups under "Boards" on the canvas show it, except that on a phone search keeps its own row, with the plus that adds an item beside it, rather than opening from an icon (the owner's change, the same day).
 
-- **Pages:** `/boards` (`BoardsPage`), linked as Boards from the app bar and phone menu for signed-in users, lists a user's boards, most recently edited first, as cards with a preview, item count and last edit, to open, create, rename or delete (after a confirmation that counts the items and photos going with it). Each card's preview draws up to 20 of its board's items (`listPreviewItems`), read when the card is shown, rather than a summary kept on the board, which every edit would have to write and the rules check. A board (`/boards/:boardId`, `BoardPage`) fills the window under its own bar, in place of the app's: Back to boards, the title, search, the translation for its verses, the theme, and Add item.
+- **Pages:** `/boards` (`BoardsPage`), linked as Boards from the app bar and phone menu for signed-in users, lists a user's boards, most recently edited first, as cards with a preview, item count and last edit, to open, create, rename or delete (after a confirmation that counts the items and photos going with it). Each card's preview draws up to 20 of its board's items (`listPreviewItems`, leaving out those in carousels), read when the card is shown, rather than a summary kept on the board, which every edit would have to write and the rules check. A board (`/boards/:boardId`, `BoardPage`) fills the window under its own bar, in place of the app's: Back to boards, the title, search, the translation for its verses, the theme, and Add item.
 - **The canvas:** drag empty space to pan, and zoom with the buttons, Ctrl or ⌘ and the scroll wheel, or pinching. Items are moved and resized freely and may overlap, with Bring to front. New items appear in the middle of the view. There is no grid snapping, rotation, arrows between items or minimap. Keyboards reach each item by Tab, move it with the arrow keys and resize it with Shift and the arrow keys. Phones can edit too.
-- **Items:** photos (JPEG, PNG or WebP, with required alt text and an optional caption), videos from YouTube (through `youtube-nocookie.com`), Vimeo or Facebook (with nothing loaded from them until Play is pressed), plain text in one of the five highlight colors, verses (one verse or a range in one chapter, readable on the board, stored as a reference and shown in the board's selected translation, so no Bible text is stored), and carousels. A carousel has a title and one or more photos, videos, text or verses, without carousels inside carousels. A video keeps only its provider and its id there, which the rules check against `VIDEO_ID_PATTERNS`, so no saved value can point an embed anywhere else.
-- **Tags and search:** each item, including each item in a carousel, can have up to 10 tags, lowercase and without `|` (`normalizeTag`), with suggestions from the tags already on the board. Search covers the current board: tags, text and verse references now, and captions and carousel titles once those items are built.
+- **Items:** photos (JPEG, PNG or WebP, with required alt text and an optional caption), videos from YouTube (through `youtube-nocookie.com`), Vimeo or Facebook (with no player loaded until Play is pressed; a YouTube video shows its still image from `i.ytimg.com` before then, through `VideoStill`), plain text in one of the five highlight colors, verses (one verse or a range in one chapter, readable on the board, stored as a reference and shown in the board's selected translation, so no Bible text is stored), and carousels. A carousel has a title and one or more photos, videos, text or verses, without carousels inside carousels. A video keeps only its provider and its id there, which the rules check against `VIDEO_ID_PATTERNS`, so no saved value can point an embed anywhere else.
+- **Tags and search:** each item, including each item in a carousel, can have up to 10 tags, lowercase and without `|` (`normalizeTag`), with suggestions from the tags already on the board. Search covers the current board: tags, text, captions, verse references and carousel titles, including the items in carousels; choosing one in a carousel opens the carousel at it. A photo's description is for people who cannot see it, and is not searched.
 - **Limits:** 100 boards per account, 500 items per board (each item in a carousel counts, as does the carousel), photos up to 10 MB each and 1 GB per account; see [Write Limits](#write-limits).
 - **Sharing** is not built. Only the owner can see or edit a board.
 
@@ -614,7 +614,7 @@ erDiagram
 ```
 
 - **Counts:** adding or deleting an item moves its board's `itemCount` by one in the same write, naming it in `itemChange` (`countsItem`), as the user's record counts annotations. Only `deleteBoard` deletes boards, so `boardCount` only rises in the app.
-- **Photo sizes:** Storage rules cannot add up a user's files, so a photo's size is reserved on its owner's `photoBytes` in the same write that creates its item, naming it in `photoChange` (`movesPhotoBytes`). Replacing a photo moves the reservation by the difference, and deleting it frees it. The file is uploaded after, and `storage.rules` accepts it only at or below its item's `bytes` and of its `contentType`. If the upload fails, the app deletes the item, freeing the size.
+- **Photo sizes:** Storage rules cannot add up a user's files, so a photo's size is reserved on its owner's `photoBytes` in the same write that creates its item, naming it in `photoChange` (`movesPhotoBytes`). Replacing a photo moves the reservation by the difference, and deleting it frees it. The file is uploaded after, and `storage.rules` accepts it only at or below its item's `bytes` and of its `contentType`. Storage rules may read only two Firestore documents per request, a limit the emulator does not copy, so an upload reads just the board and the item and leaves the blocked check to `firestore.rules`, which refuses a blocked account the item an upload needs. If the upload fails, the app deletes the item, freeing the size.
 - **Tags** are checked joined by `|`, since the rules cannot loop and checking ten one by one passes their limit of 1,000 expressions in a request.
 - **Deleting a carousel:** the app deletes its items first, one write each, then the carousel.
 
@@ -643,7 +643,7 @@ sequenceDiagram
 
 ### On the Board
 
-`BoardPage` reads the board and its items once (`useBoard`), and keeps them in the query cache as they change. Moving or resizing shows at once and saves in the background: a drag when it ends, the arrow keys once they stop for 600 ms. Each save writes the item's place and the board's `updatedAt` in one batch, so the Boards page orders boards by their last edit. If a save fails, the board says so and reads its items again. While a save is waiting, the browser asks before the page is left. Adding and deleting an item go through a transaction that moves the board's `itemCount` and names the item, as the rules require, and editing one writes its content and tags; these wait for the write, so their forms can say if it failed.
+`BoardPage` reads the board and its items once (`useBoard`), those on the board and those in its carousels, and keeps them in the query cache as they change. Moving or resizing shows at once and saves in the background: a drag when it ends, the arrow keys once they stop for 600 ms. Each save writes the item's place and the board's `updatedAt` in one batch, so the Boards page orders boards by their last edit. If a save fails, the board says so and reads its items again. While a save is waiting, the browser asks before the page is left. Adding and deleting an item go through a transaction that moves the board's `itemCount` and names the item, and for a photo moves the owner's `photoBytes`, as the rules require; editing one writes its content and tags. These wait for the write, so their forms can say if it failed, or that a limit was reached.
 
 ```mermaid
 sequenceDiagram
@@ -667,6 +667,25 @@ sequenceDiagram
   else Saved
     Firestore-->>Hook: Done
   end
+```
+
+Photos are read with `getBlob` through `storage.rules` (`usePhotoFile`), not by download URLs, which work for anyone holding one, and kept in the query cache; a photo just uploaded goes straight in. `BlobImage` shows each from a short-lived address made in the browser, so the bucket needs a CORS setting for the site ([DEPLOYMENT.md](docs/DEPLOYMENT.md#cloud-storage)). Before a photo uploads, `preparePhoto` refuses other types and files over 10 MB, and draws it again at no more than 2048 pixels on its longest side, which also leaves out where it was taken. A video keeps only its provider and id, parsed from the pasted link by `parseVideoLink`; the player, from `youtube-nocookie.com` for YouTube, loads only when Play is pressed.
+
+A carousel's form keeps its items until the carousel is saved. Saving (`saveCarousel`) compares them with what is saved and writes each difference on its own, since every item added or deleted moves the board's `itemCount` in its own write. Items taken out go first, so they make room. A failure partway keeps what was saved, and saving again carries on from there. Deleting a carousel deletes its items first, then the carousel.
+
+```mermaid
+flowchart TD
+  save["saveCarousel: the title and the items, in order"] --> saved{"Is the carousel saved?"}
+  saved -- No --> add["Add the carousel: itemCount + 1"]
+  saved -- "Yes, with another title" --> retitle["Save its title"]
+  saved -- "Yes, the same" --> out
+  add --> out
+  retitle --> out
+  out["Delete each saved item no longer in the form:<br/>itemCount − 1, its photo's bytes freed, its file deleted"] --> each["Each item in the form, at its position"]
+  each --> known{"Saved before?"}
+  known -- No --> put["Add it: itemCount + 1, a photo's bytes reserved,<br/>then upload its file (deleting the item if that fails)"]
+  known -- "Yes, changed" --> change["Save it: a photo's change in size moved,<br/>then upload a new file (putting the item back if that fails)"]
+  known -- "Yes, the same" --> keep["Leave it"]
 ```
 
 ### Deleting a Board
@@ -1084,6 +1103,6 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
 | [Bookmark Collections](#bookmark-collections), deleting one | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `firestore.rules` | Built |
-| [Boards](#boards): [data model and adding a photo](#board-data), [saving on the board](#on-the-board), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/firebase/boardItems.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx`, `apps/web/src/pages/BoardPage.tsx` | Data, rules, deleting, the Boards page and the board with text and verses built; photos, videos and carousels planned |
+| [Boards](#boards): [data model and adding a photo](#board-data), [saving on the board and saving a carousel](#on-the-board), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/firebase/boardItems.ts`, `apps/web/src/firebase/photos.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx`, `apps/web/src/pages/BoardPage.tsx` | Built; photos, videos, carousels and the phone layout in review |
 | [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `packages/core/src/boards.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
 | [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |

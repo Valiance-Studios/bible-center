@@ -1,7 +1,7 @@
 import type {Dispatch, PointerEvent, ReactNode, SetStateAction} from 'react';
 import type {ItemPlacement} from '@bible-center/core';
 import type {TranslationProvider} from '@/bible/translations';
-import type {PlacedItem} from '@/firebase/boardItems';
+import type {PlacedItem, SlotItem} from '@/firebase/boardItems';
 import type {KeyChange} from './BoardItemView';
 import type {CanvasView, Size} from './canvasView';
 
@@ -9,6 +9,7 @@ import {useRef, useState} from 'react';
 import {UnstyledButton} from '@mantine/core';
 import {BoardItemView} from './BoardItemView';
 import {fitView, itemSize, ZOOM_STEP, zoomAround} from './canvasView';
+import {childrenIn} from './itemWords';
 import classes from './Board.module.scss';
 
 /** What a pointer pressed on the board is doing until it lets go. */
@@ -36,7 +37,13 @@ export interface ItemEditing {
 }
 
 interface BoardCanvasProps {
+  boardId: string;
   items: readonly PlacedItem[];
+  /** The items in the board's carousels. */
+  slots: readonly SlotItem[];
+  /** Which item each carousel shows, by its place in it; the first if not set. */
+  carouselIndexes: Readonly<Record<string, number>>;
+  onCarouselShow: (carouselId: string, index: number) => void;
   translation: TranslationProvider;
   view: CanvasView;
   setView: Dispatch<SetStateAction<CanvasView>>;
@@ -107,7 +114,11 @@ function spread(a: {x: number; y: number}, b: {x: number; y: number}) {
  * and its corner handle resizes it. Two fingers pinch to zoom.
  */
 export function BoardCanvas({
+  boardId,
   items,
+  slots,
+  carouselIndexes,
+  onCarouselShow,
   translation,
   view,
   setView,
@@ -266,7 +277,17 @@ export function BoardCanvas({
         {items.map((item) => (
           <BoardItemView
             key={item.id}
+            boardId={boardId}
             item={item}
+            carousel={
+              item.kind === 'carousel'
+                ? {
+                    items: childrenIn(slots, item.id),
+                    index: carouselIndexes[item.id] ?? 0,
+                    onShow: (index) => onCarouselShow(item.id, index),
+                  }
+                : undefined
+            }
             translation={translation}
             isSelected={item.id === selectedId}
             zoom={view.zoom}

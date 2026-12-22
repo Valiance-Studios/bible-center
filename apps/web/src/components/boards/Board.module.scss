@@ -83,9 +83,88 @@ $phone-width: 900px;
   margin-left: auto;
 
   @media (max-width: $phone-width) {
-    flex: 1 1 100%;
-    order: 1;
+    flex: 1 1 auto;
     margin-left: 0;
+  }
+}
+
+// On a phone, search and the plus that adds an item share a row under the title.
+.searchRow {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 8px;
+}
+
+.addIcon {
+  flex: none;
+}
+
+.phoneBack {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  color: var(--bc-accent);
+
+  &:hover {
+    background: var(--bc-panel);
+  }
+}
+
+// What the Add item menu, its sheet and the forms say at a limit.
+.menuLimit,
+.limit {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--bc-panel);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.menuLimit {
+  margin: 6px 4px 4px;
+}
+
+.limitLink {
+  color: var(--bc-accent);
+  font-weight: 600;
+}
+
+.sheet {
+  flex-basis: auto;
+  height: auto;
+  max-height: 92dvh;
+  border-radius: 12px 12px 0 0;
+}
+
+.sheetOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px;
+  border-radius: 6px;
+  color: var(--bc-ink);
+  text-align: left;
+
+  svg {
+    flex: none;
+    margin-top: 1px;
+    color: var(--bc-accent);
+  }
+
+  &:hover {
+    background: var(--bc-panel);
+  }
+
+  &:disabled {
+    opacity: 0.45;
   }
 }
 
@@ -555,6 +634,344 @@ a.verseReference:hover {
 
 .alertText {
   margin: 0 0 12px;
+}
+
+// Photos, videos and carousels on the board
+
+.photo {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.picture {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bc-panel);
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.pictureProblem {
+  margin: 0;
+  padding: 12px;
+  color: var(--bc-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.caption {
+  flex: none;
+  margin: 0;
+  padding: 8px 12px 10px;
+  color: var(--bc-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+// A video's still is dark in both themes, as players are.
+.video,
+.videoPreview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1b2440;
+  color: #e8eaf0;
+}
+
+.video {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.videoPreview {
+  height: 180px;
+  border-radius: 8px;
+}
+
+.still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.provider {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 10px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.play,
+.playMark {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #16213a;
+}
+
+.play {
+  width: 64px;
+  height: 64px;
+
+  &:focus-visible {
+    outline: 3px solid #9db4f5;
+    outline-offset: 2px;
+  }
+}
+
+.playMark {
+  width: 56px;
+  height: 56px;
+}
+
+.carouselHead {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--bc-line);
+  background: var(--bc-field);
+}
+
+.carouselTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: 'Literata', serif;
+  font-size: 17px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Clear of the grip in the corner.
+.carouselPosition {
+  flex: none;
+  margin-right: 40px;
+  color: var(--bc-muted);
+  font-size: 13px;
+}
+
+.carouselBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.carouselFoot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  border-top: 1px solid var(--bc-line);
+  background: var(--bc-field);
+}
+
+.arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  color: var(--bc-accent);
+
+  &:hover {
+    background: var(--bc-panel);
+  }
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 44px;
+
+  span {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--bc-line);
+  }
+
+  &[aria-current='true'] span {
+    background: var(--bc-accent);
+  }
+}
+
+// The item form, in a dialog, or a sheet from the bottom on a phone
+
+.editorTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.editorBack {
+  margin-right: 4px;
+}
+
+@media (max-width: $phone-width) {
+  .editorInner {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .editorContent {
+    flex-basis: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 12px 12px 0 0;
+  }
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 16px;
+  border: 1.5px dashed var(--bc-muted);
+  border-radius: 8px;
+  background: var(--bc-field);
+  text-align: center;
+
+  p {
+    margin: 0;
+    color: var(--bc-muted);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+}
+
+.dropIcon {
+  color: var(--bc-accent);
+}
+
+.photoPreview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--bc-panel);
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.childList {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--bc-line);
+  border-radius: 8px;
+  background: var(--bc-field);
+  list-style: none;
+}
+
+.child {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 6px 14px;
+
+  & + & {
+    border-top: 1px solid var(--bc-line);
+  }
+}
+
+.childText {
+  flex: 1;
+  min-width: 0;
+}
+
+.childKind,
+.childTags {
+  display: block;
+  overflow: hidden;
+  color: var(--bc-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.childMain {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.childButton:disabled {
+  background: none;
+  opacity: 0.35;
+}
+
+.emptyList {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--bc-muted);
+  border-radius: 8px;
+  color: var(--bc-muted);
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 // The item form

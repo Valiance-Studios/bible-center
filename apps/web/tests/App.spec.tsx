@@ -4,6 +4,7 @@ import {App} from '@/App';
 
 vi.mock('@/firebase', () => ({auth: {}, db: {}}));
 vi.mock('@/firebase/functions', () => ({functions: {}}));
+vi.mock('@/firebase/photos', () => ({downloadPhoto: vi.fn(), uploadPhoto: vi.fn(), deletePhotoFile: vi.fn()}));
 vi.mock('firebase/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/auth')>()),
   onAuthStateChanged: vi.fn(() => () => {}),

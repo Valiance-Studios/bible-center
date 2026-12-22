@@ -1,10 +1,15 @@
 import type {ReactNode} from 'react';
+import type {BoardItemKind, CarouselContent} from '@bible-center/core';
 import type {KeyChange} from '@/components/boards/BoardItemView';
-import type {ItemContent, PlacedItem} from '@/firebase/boardItems';
+import type {ChildContent, PlacedItem} from '@/firebase/boardItems';
+import type {PreparedPhoto} from '@/components/boards/photoFile';
+import type {SearchResult} from '@/components/boards/itemWords';
 
 import {useState} from 'react';
 import {Link, useParams} from 'react-router';
-import {Alert, Button, Loader, Menu, UnstyledButton} from '@mantine/core';
+import {BOARD_LIMITS} from '@bible-center/core';
+import {ActionIcon, Alert, Button, Drawer, Loader, Menu, UnstyledButton} from '@mantine/core';
+import {useMediaQuery} from '@mantine/hooks';
 import {findTranslation} from '@/bible/translations';
 import {SupportContact} from '@/components/SupportContact';
 import {ThemeToggle} from '@/components/ThemeToggle';
@@ -12,23 +17,49 @@ import {TranslationSelect} from '@/components/TranslationSelect';
 import {BoardCanvas} from '@/components/boards/BoardCanvas';
 import {BOARDS_PATH} from '@/components/boards/boardPaths';
 import {BoardSearch} from '@/components/boards/BoardSearch';
-import {centerOn, itemSize, placeInView} from '@/components/boards/canvasView';
+import {CarouselEditor} from '@/components/boards/CarouselEditor';
+import {centerOn, itemSize, PHONE_START_VIEW, placeInView, START_VIEW} from '@/components/boards/canvasView';
 import {DeleteItemDialog} from '@/components/boards/DeleteItemDialog';
 import {ItemEditor} from '@/components/boards/ItemEditor';
-import {boardTags, ITEM_KIND_NAMES, NEW_ITEM_SIZES} from '@/components/boards/itemWords';
+
+import {boardTags, childrenIn, ITEM_KIND_NAMES, NEW_ITEM_SIZES, newPhotoSize} from '@/components/boards/itemWords';
+
+import {ItemsFullText} from '@/components/boards/SaveFailure';
 import {useBoard} from '@/components/boards/useBoard';
 import {useCanvasView} from '@/components/boards/useCanvasView';
 import {useAuthStore} from '@/stores/auth';
 import {useTranslationStore} from '@/stores/translation';
 import classes from '@/components/boards/Board.module.scss';
 
-type ItemKind = ItemContent['kind'];
-
 /** The form open over the board: adding an item of a kind, or editing one. */
-type Editor = {kind: ItemKind; item?: PlacedItem};
+type Editor = {kind: BoardItemKind; item?: PlacedItem};
 
-/** What can be added so far, as the Add item menu describes it. Photos, videos and carousels come next. */
-const ADDABLE: {kind: ItemKind; description: string; icon: ReactNode}[] = [
+/** Matches `$phone-width` in Board.module.scss. */
+const PHONE_QUERY = '(max-width: 900px)';
+
+/** What can be added, as the Add item menu describes it. */
+const ADDABLE: {kind: BoardItemKind; description: string; icon: ReactNode}[] = [
+  {
+    kind: 'photo',
+    description: 'Upload a picture, up to 10 MB',
+    icon: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <circle cx="9" cy="10" r="1.6" />
+        <path d="M21 16l-5-5-8 8" />
+      </>
+    ),
+  },
+  {
+    kind: 'video',
+    description: 'Paste a YouTube, Vimeo or Facebook link',
+    icon: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M10 9.5v5l4.5-2.5z" />
+      </>
+    ),
+  },
   {
     kind: 'text',
     description: 'A note in one of five colors',
@@ -41,6 +72,16 @@ const ADDABLE: {kind: ItemKind; description: string; icon: ReactNode}[] = [
       <>
         <path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z" />
         <path d="M12 6v13.5" />
+      </>
+    ),
+  },
+  {
+    kind: 'carousel',
+    description: 'Several items in one place, to step through',
+    icon: (
+      <>
+        <rect x="6" y="5" width="12" height="14" rx="2" />
+        <path d="M3 8v8M21 8v8" />
       </>
     ),
   },
@@ -98,11 +139,15 @@ const PlusIcon = (
   </svg>
 );
 
-function BackLink() {
+function BackLink({isPhone = false}: {isPhone?: boolean}) {
   return (
-    <Link className={classes.back} to={BOARDS_PATH} aria-label="Back to all boards">
+    <Link
+      className={isPhone ? classes.phoneBack : classes.back}
+      to={BOARDS_PATH}
+      aria-label={isPhone ? 'Back to boards' : 'Back to all boards'}
+    >
       {BackIcon}
-      <span>Boards</span>
+      {!isPhone && <span>Boards</span>}
     </Link>
   );
 }
@@ -119,7 +164,22 @@ function BoardMessage({children}: {children: ReactNode}) {
   );
 }
 
-function AddItemMenu({label, onPick}: {label: string; onPick: (kind: ItemKind) => void}) {
+function KindOptionText({kind, description}: {kind: BoardItemKind; description: string}) {
+  return (
+    <>
+      <span className={classes.kindName}>{ITEM_KIND_NAMES[kind]}</span>
+      <span className={classes.kindDescription}>{description}</span>
+    </>
+  );
+}
+
+interface AddItemProps {
+  onPick: (kind: BoardItemKind) => void;
+  /** The board holds as many items as it can. */
+  isFull: boolean;
+}
+
+function AddItemMenu({label, onPick, isFull}: AddItemProps & {label: string}) {
   return (
     <Menu position="bottom-end" width={340}>
       <Menu.Target>
@@ -133,14 +193,70 @@ function AddItemMenu({label, onPick}: {label: string; onPick: (kind: ItemKind) =
             key={kind}
             className={classes.kindOption}
             leftSection={<KindIcon>{icon}</KindIcon>}
+            disabled={isFull}
             onClick={() => onPick(kind)}
           >
-            <span className={classes.kindName}>{ITEM_KIND_NAMES[kind]}</span>
-            <span className={classes.kindDescription}>{description}</span>
+            <KindOptionText kind={kind} description={description} />
           </Menu.Item>
         ))}
+        {isFull && (
+          <p className={classes.menuLimit} role="status">
+            <ItemsFullText />
+          </p>
+        )}
       </Menu.Dropdown>
     </Menu>
+  );
+}
+
+/** On a phone: a round plus beside the search box, opening a sheet of what can be added. */
+function AddItemSheet({boardTitle, onPick, isFull}: AddItemProps & {boardTitle: string}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <ActionIcon
+        size={44}
+        radius="xl"
+        className={classes.addIcon}
+        aria-label="Add item"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(true)}
+      >
+        {PlusIcon}
+      </ActionIcon>
+      <Drawer
+        opened={isOpen}
+        onClose={() => setIsOpen(false)}
+        position="bottom"
+        size="auto"
+        title={`Add to ${boardTitle}`}
+        classNames={{content: classes.sheet}}
+      >
+        {ADDABLE.map(({kind, description, icon}) => (
+          <UnstyledButton
+            key={kind}
+            className={classes.sheetOption}
+            disabled={isFull}
+            onClick={() => {
+              setIsOpen(false);
+              onPick(kind);
+            }}
+          >
+            <KindIcon>{icon}</KindIcon>
+            <span>
+              <KindOptionText kind={kind} description={description} />
+            </span>
+          </UnstyledButton>
+        ))}
+        {isFull && (
+          <p className={classes.menuLimit} role="status">
+            <ItemsFullText />
+          </p>
+        )}
+      </Drawer>
+    </>
   );
 }
 
@@ -148,13 +264,15 @@ function AddItemMenu({label, onPick}: {label: string; onPick: (kind: ItemKind) =
 function BoardView({boardId}: {boardId: string}) {
   const isBlocked = useAuthStore((state) => state.isBlocked);
   const translation = findTranslation(useTranslationStore((state) => state.translationId));
+  const isPhone = useMediaQuery(PHONE_QUERY, false, {getInitialValueInEffect: false});
   const board = useBoard(boardId);
-  const canvas = useCanvasView();
+  const canvas = useCanvasView(isPhone ? PHONE_START_VIEW : START_VIEW);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [deleting, setDeleting] = useState<PlacedItem | null>(null);
   const [notice, setNotice] = useState('');
-  const {items} = board;
+  const [carouselIndexes, setCarouselIndexes] = useState<Record<string, number>>({});
+  const {items, slots} = board;
   const topZ = items.reduce((highest, {z}) => Math.max(highest, z), 0);
 
   if (board.isLoading) {
@@ -186,6 +304,10 @@ function BoardView({boardId}: {boardId: string}) {
     );
   }
 
+  const {title, itemCount} = board.board;
+  const isFull = itemCount >= BOARD_LIMITS.items;
+  const tags = boardTags(items, slots);
+
   function select(id: string | null) {
     setSelectedId(id);
     setNotice('');
@@ -200,24 +322,42 @@ function BoardView({boardId}: {boardId: string}) {
     board.savePlacementSoon(item.id);
   }
 
-  async function save(content: ItemContent, tags: string[]) {
+  /** Where a new item goes: in the middle of the view, a little apart from the last one added, above the rest. */
+  function newPlacement(kind: BoardItemKind, photo?: PreparedPhoto, hasCaption = false) {
+    const size = photo ? newPhotoSize(photo, hasCaption) : NEW_ITEM_SIZES[kind];
+
+    return {...placeInView(canvas.view, canvas.viewportSize(), size, (items.length % 5) * NUDGE), z: topZ + 1};
+  }
+
+  function added(item: PlacedItem) {
+    setSelectedId(item.id);
+    setNotice(`Added the ${ITEM_KIND_NAMES[item.kind].toLowerCase()}. Drag it where you like.`);
+  }
+
+  async function save(content: ChildContent, itemTags: string[], photo?: PreparedPhoto) {
     if (editor?.item) {
-      await board.edit(editor.item.id, content, tags);
+      await board.edit(editor.item, content, itemTags, photo);
       setNotice('Saved.');
 
       return;
     }
 
-    const placement = placeInView(
-      canvas.view,
-      canvas.viewportSize(),
-      NEW_ITEM_SIZES[content.kind],
-      (items.length % 5) * NUDGE,
-    );
-    const added = await board.add(content, tags, {...placement, z: topZ + 1});
+    const hasCaption = content.kind === 'photo' && Boolean(content.caption);
 
-    setSelectedId(added.id);
-    setNotice(`Added the ${ITEM_KIND_NAMES[content.kind].toLowerCase()}. Drag it where you like.`);
+    added(await board.add(content, itemTags, newPlacement(content.kind, photo, hasCaption), photo));
+  }
+
+  function pick({item, carousel, index}: SearchResult & {index?: number}) {
+    const target = carousel ?? item;
+
+    if (carousel && index !== undefined) {
+      setCarouselIndexes((current) => ({...current, [carousel.id]: index}));
+    }
+
+    if (!('carouselId' in target)) {
+      canvas.setView((view) => centerOn(view, target, canvas.viewportSize()));
+      select(target.id);
+    }
   }
 
   const editing = isBlocked
@@ -233,29 +373,36 @@ function BoardView({boardId}: {boardId: string}) {
         },
         onDelete: (item: PlacedItem) => setDeleting(item),
       };
+  const openEditor = (kind: BoardItemKind) => setEditor({kind});
+  const search = <BoardSearch items={items} slots={slots} onPick={pick} />;
+  const editingCarousel = editor?.item?.kind === 'carousel' ? editor.item : undefined;
 
   return (
     <div className={classes.page}>
-      <title>{`${board.board.title} | Bible Center`}</title>
+      <title>{`${title} | Bible Center`}</title>
       <header className={classes.bar}>
-        <BackLink />
-        <h1 className={classes.title}>{board.board.title}</h1>
-        <BoardSearch
-          items={items}
-          onPick={(item) => {
-            canvas.setView((view) => centerOn(view, item, canvas.viewportSize()));
-            select(item.id);
-          }}
-        />
+        <BackLink isPhone={isPhone} />
+        <h1 className={classes.title}>{title}</h1>
+        {!isPhone && search}
         <div className={classes.translation}>
           <TranslationSelect isCompact />
         </div>
         <ThemeToggle />
-        {!isBlocked && <AddItemMenu label="Add item" onPick={(kind) => setEditor({kind})} />}
+        {!isPhone && !isBlocked && <AddItemMenu label="Add item" onPick={openEditor} isFull={isFull} />}
+        {isPhone && (
+          <div className={classes.searchRow}>
+            {search}
+            {!isBlocked && <AddItemSheet boardTitle={title} onPick={openEditor} isFull={isFull} />}
+          </div>
+        )}
       </header>
 
       <BoardCanvas
+        boardId={boardId}
         items={items}
+        slots={slots}
+        carouselIndexes={carouselIndexes}
+        onCarouselShow={(id, index) => setCarouselIndexes((current) => ({...current, [id]: index}))}
         translation={translation}
         view={canvas.view}
         setView={canvas.setView}
@@ -269,8 +416,11 @@ function BoardView({boardId}: {boardId: string}) {
         {items.length === 0 && !isBlocked && (
           <div className={classes.empty}>
             <h2>This board is empty</h2>
-            <p>Add text and verses, then drag them anywhere. Tag them to find them again with search.</p>
-            <AddItemMenu label="Add an item" onPick={(kind) => setEditor({kind})} />
+            <p>
+              Add photos, videos, text, verses and carousels, then drag them anywhere. Tag them to find them again with
+              search.
+            </p>
+            <AddItemMenu label="Add an item" onPick={openEditor} isFull={isFull} />
           </div>
         )}
 
@@ -297,12 +447,41 @@ function BoardView({boardId}: {boardId: string}) {
         )}
       </BoardCanvas>
 
-      {editor && (
-        <ItemEditor
-          kind={editor.kind}
-          item={editor.item}
-          boardTags={boardTags(items)}
+      {editor && editor.kind === 'carousel' && (
+        <CarouselEditor
+          boardId={boardId}
+          carousel={editingCarousel}
+          savedChildren={editingCarousel ? childrenIn(slots, editingCarousel.id) : []}
+          itemCount={itemCount}
+          boardTags={tags}
           translation={translation}
+          photoBytes={board.photoBytes}
+          newItemId={board.newItemId}
+          onSave={async (carouselTitle, children) => {
+            const carousel: PlacedItem & CarouselContent = editingCarousel
+              ? {...editingCarousel, title: carouselTitle}
+              : {id: board.newItemId(), tags: [], kind: 'carousel', title: carouselTitle, ...newPlacement('carousel')};
+
+            await board.saveCarousel(carousel, children);
+
+            if (editingCarousel) {
+              setNotice('Saved.');
+            } else {
+              added(carousel);
+            }
+          }}
+          onClose={() => setEditor(null)}
+        />
+      )}
+
+      {editor && editor.kind !== 'carousel' && (
+        <ItemEditor
+          boardId={boardId}
+          kind={editor.kind}
+          item={editor.item?.kind === 'carousel' ? undefined : editor.item}
+          boardTags={tags}
+          translation={translation}
+          photoBytes={board.photoBytes}
           onSave={save}
           onClose={() => setEditor(null)}
         />
@@ -311,8 +490,9 @@ function BoardView({boardId}: {boardId: string}) {
       {deleting && (
         <DeleteItemDialog
           item={deleting}
+          carouselItems={childrenIn(slots, deleting.id)}
           onConfirm={async () => {
-            await board.remove(deleting.id);
+            await board.remove(deleting);
             select(null);
             setNotice('Deleted.');
           }}
