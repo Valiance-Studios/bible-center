@@ -8,13 +8,20 @@ interface TagFieldProps {
   onChange: (tags: string[]) => void;
   /** The tags already on the board, offered for this item. */
   suggestions: readonly string[];
+  /** What search on the board finds this kind of item by. */
+  searchHelp?: string;
 }
 
 /** How many of the board's tags are offered at once. */
 const SUGGESTION_COUNT = 8;
 
 /** An item's tags: typed and added with Enter, a comma or Add, or picked from the board's. */
-export function TagField({tags, onChange, suggestions}: TagFieldProps) {
+export function TagField({
+  tags,
+  onChange,
+  suggestions,
+  searchHelp = 'Search on the board finds items by their tags, as well as their text, captions and references.',
+}: TagFieldProps) {
   const [draft, setDraft] = useState('');
   const name = normalizeTag(draft);
   const isFull = tags.length >= BOARD_LIMITS.tagsPerItem;
@@ -73,9 +80,7 @@ export function TagField({tags, onChange, suggestions}: TagFieldProps) {
         </Button>
       </div>
       <p className={classes.help} id="item-tag-help">
-        {isFull
-          ? 'An item can have up to 10 tags. Remove one to add another.'
-          : 'Search on the board finds items by their tags, as well as their text, captions and references.'}
+        {isFull ? 'An item can have up to 10 tags. Remove one to add another.' : searchHelp}
       </p>
       {offered.length > 0 && (
         <div className={classes.suggestions}>

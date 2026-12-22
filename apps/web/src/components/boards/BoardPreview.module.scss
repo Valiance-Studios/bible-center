@@ -1,0 +1,52 @@
+// A board's dotted paper, with a few of its items drawn on it.
+// A photo and a video are drawn as plain blocks in the preview, a green and a near-black.
+:global([data-mantine-color-scheme='light']) .preview {
+  --boards-photo: #a9c495;
+  --boards-video: #1b2440;
+}
+
+:global([data-mantine-color-scheme='dark']) .preview {
+  --boards-photo: #4e6a45;
+  --boards-video: #05080f;
+}
+
+.preview {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bc-page);
+  background-image: radial-gradient(circle, var(--bc-line) 1px, transparent 1.3px);
+  background-size: 12px 12px;
+}
+
+.block {
+  position: absolute;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(15, 24, 48, 0.12);
+}
+
+// A verse, carousel or board link, drawn as paper with a few lines on it.
+.paperBlock {
+  border: 1px solid var(--bc-line);
+  background: var(--bc-field);
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 30%;
+    right: 20%;
+    left: 10%;
+    height: 2px;
+    background: var(--bc-line);
+    box-shadow:
+      0 6px 0 var(--bc-line),
+      0 12px 0 var(--bc-line);
+  }
+}
+
+.photoBlock {
+  background: var(--boards-photo);
+}
+
+.videoBlock {
+  background: var(--boards-video);
+}

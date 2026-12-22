@@ -63,6 +63,17 @@ const VIDEO: SlotItem = {
   position: 0,
 };
 
+const LINK: PlacedItem = {
+  id: 'link',
+  kind: 'boardLink',
+  linkedBoardId: 'advent',
+  tags: ['christmas'],
+  ...PLACED,
+  y: 600,
+};
+
+const TITLES = new Map([['advent', 'Advent with the kids']]);
+
 describe('board items', () => {
   it('names an item by its first line or its reference', () => {
     expect(itemSummary(NOTE)).toBe('Where do I find rest?');
@@ -74,6 +85,17 @@ describe('board items', () => {
     expect(itemSummary({...PHOTO, caption: undefined})).toBe('A calm lake at sunrise');
     expect(itemLabel(VIDEO)).toBe('Video: YouTube video');
     expect(itemLabel(CAROUSEL)).toBe('Carousel: Quiet waters');
+  });
+
+  it("names a board link by the linked board's title", () => {
+    expect(itemLabel(LINK, TITLES)).toBe('Board link: Advent with the kids');
+    expect(itemSummary(LINK)).toBe('another board');
+  });
+
+  it("finds a board link by its tags and the linked board's title", () => {
+    expect(searchItems([LINK], [], 'kids', TITLES)).toEqual([{item: LINK}]);
+    expect(searchItems([LINK], [], 'christmas')).toEqual([{item: LINK}]);
+    expect(searchItems([LINK], [], 'kids')).toEqual([]);
   });
 
   it('finds items by tag, text and reference, ignoring case', () => {
@@ -105,6 +127,7 @@ describe('board items', () => {
       'This deletes Quiet waters and the 2 items in it, with its photo.',
     );
     expect(whatDeletingTakes(CAROUSEL, [VIDEO])).toBe('This deletes Quiet waters and the item in it.');
+    expect(whatDeletingTakes(LINK, [])).toBe('The link is removed from this board. The board it opens is not deleted.');
   });
 
   it('starts a photo as tall as its shape, within reason, with room for its caption', () => {
@@ -145,6 +168,10 @@ describe('board items', () => {
     expect(
       parseStoredItem('nested', {kind: 'carousel', title: 'x', tags: [], carouselId: 'c', position: 1}),
     ).toBeNull();
+    expect(parseStoredItem('link', {...LINK, id: undefined})).toEqual(LINK);
+    expect(
+      parseStoredItem('inside', {kind: 'boardLink', linkedBoardId: 'advent', tags: [], carouselId: 'c', position: 1}),
+    ).toBeNull();
     expect(parseStoredItem('nowhere', {kind: 'text', text: 'Rest', color: 'green', tags: []})).toBeNull();
   });
 });
@@ -161,7 +188,7 @@ describe('board previews', () => {
       ['psalm', 'paper'],
       ['note', 'blue'],
     ]);
-    expect(previewBlocks([CAROUSEL]).map(({look}) => look)).toEqual(['paper']);
+    expect(previewBlocks([CAROUSEL, LINK]).map(({look}) => look)).toEqual(['paper', 'paper']);
     // 720 by 220 board pixels: the width fills the preview inside its margins.
     const [first, last] = blocks;
 

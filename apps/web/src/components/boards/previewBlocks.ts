@@ -4,7 +4,7 @@ import type {PlacedItem} from '@/firebase/boardItems';
 /** One item drawn on a board's card, in percent of the preview, with what to paint it. */
 export interface PreviewBlock {
   id: string;
-  /** A note's color, a photo or video, or paper for a verse or carousel. */
+  /** A note's color, a photo or video, or paper for a verse, carousel or board link. */
   look: HighlightColor | 'photo' | 'video' | 'paper';
   left: number;
   top: number;

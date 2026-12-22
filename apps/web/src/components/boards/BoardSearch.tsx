@@ -1,5 +1,5 @@
 import type {PlacedItem, SlotItem} from '@/firebase/boardItems';
-import type {SearchResult} from './itemWords';
+import type {BoardTitles, SearchResult} from './itemWords';
 
 import {useState} from 'react';
 import {CloseButton, Popover, TextInput, UnstyledButton} from '@mantine/core';
@@ -10,6 +10,8 @@ import classes from './Board.module.scss';
 interface BoardSearchProps {
   items: readonly PlacedItem[];
   slots: readonly SlotItem[];
+  /** The owner's boards' titles, so a board link is found by the title of the board it opens. */
+  titles: BoardTitles;
   /** Jumps to the item chosen from the results, opening its carousel at it if it is in one. */
   onPick: (result: SearchResult) => void;
 }
@@ -30,12 +32,15 @@ const SearchIcon = (
   </svg>
 );
 
-/** Searches this board's tags, text, captions, references and carousel titles, listing what matches to jump to. */
-export function BoardSearch({items, slots, onPick}: BoardSearchProps) {
+/**
+ * Searches this board's tags, text, captions, references, carousel titles and linked boards' titles, listing what
+ * matches to jump to.
+ */
+export function BoardSearch({items, slots, titles, onPick}: BoardSearchProps) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const term = searchTerm(query);
-  const results = searchItems(items, slots, query);
+  const results = searchItems(items, slots, query, titles);
 
   function clear() {
     setQuery('');
@@ -96,7 +101,7 @@ export function BoardSearch({items, slots, onPick}: BoardSearchProps) {
                     {result.carousel && result.carousel.kind === 'carousel' && ` in ${result.carousel.title}`}
                   </span>
                   <span className={item.kind === 'verse' ? classes.resultReference : classes.resultMain}>
-                    {itemSummary(item)}
+                    {itemSummary(item, titles)}
                   </span>
                   {item.tags.length > 0 && (
                     <span className={classes.resultTags}>
@@ -112,8 +117,8 @@ export function BoardSearch({items, slots, onPick}: BoardSearchProps) {
             })}
             {results.length === 0 && (
               <p className={classes.noResults}>
-                Nothing on this board matches “{query.trim()}”. Search looks at tags, text, captions, verse references
-                and carousel titles.
+                Nothing on this board matches “{query.trim()}”. Search looks at tags, text, captions, verse references,
+                carousel titles and the titles of linked boards.
               </p>
             )}
           </div>

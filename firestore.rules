@@ -435,7 +435,7 @@ service cloud.firestore {
     }
 
     function isSlot(boardId, data) {
-      return data.kind != 'carousel'
+      return !(data.kind in ['carousel', 'boardLink'])
         && isDocumentId(data.carouselId)
         && data.position is number
         && getAfter(itemPath(boardId, data.carouselId)).data.kind == 'carousel';
@@ -460,7 +460,16 @@ service cloud.firestore {
         : kind == 'video' ? ['provider', 'videoId', 'caption']
         : kind == 'text' ? ['text', 'color']
         : kind == 'verse' ? ['startVerse', 'endVerse']
+        : kind == 'boardLink' ? ['linkedBoardId']
         : ['title'];
+    }
+
+    // A board link opens another of the owner's boards. Checked as it is added or pointed elsewhere, but not on
+    // other changes, so a link whose board was deleted can still be moved, tagged or deleted.
+    function linksMyBoard(data) {
+      return data.kind != 'boardLink'
+        || (exists(boardPath(data.linkedBoardId))
+          && get(boardPath(data.linkedBoardId)).data.ownerId == request.auth.uid);
     }
 
     // Keep in sync with BoardItem, BOARD_LIMITS, BOARD_TEXT_LIMITS and PHOTO_TYPES in packages/core/src/boards.ts.
@@ -481,6 +490,8 @@ service cloud.firestore {
             && isVerseId(data.get('endVerse', null))
             && data.startVerse[0:5] == data.endVerse[0:5]
             && data.startVerse <= data.endVerse
+        : data.kind == 'boardLink'
+          ? isDocumentId(data.get('linkedBoardId', null))
         : isTrimmedText(data.get('title', null), 80);
     }
 
@@ -488,7 +499,8 @@ service cloud.firestore {
       let common = ['kind', 'tags', 'createdAt', 'updatedAt'];
       let place = 'carouselId' in data ? ['carouselId', 'position'] : ['x', 'y', 'w', 'h', 'z'];
 
-      return data.get('kind', null) in ['photo', 'video', 'text', 'verse', 'carousel']
+      return data.get('kind', null) in ['photo', 'video', 'text', 'verse', 'carousel', 'boardLink']
+        && data.get('linkedBoardId', null) != boardId
         && data.keys().hasOnly(common.concat(place).concat(kindKeys(data.kind)))
         && data.keys().hasAll(common.concat(place))
         && isTags(data.tags)
@@ -531,6 +543,7 @@ service cloud.firestore {
           && isDocumentId(itemId)
           && isBoardItem(boardId, request.resource.data)
           && request.resource.data.createdAt == request.time
+          && linksMyBoard(request.resource.data)
           && countsItem(boardId, itemId, 1)
           && (request.resource.data.kind != 'photo' || movesPhotoBytes(boardId, itemId, request.resource.data.bytes));
 
@@ -540,6 +553,8 @@ service cloud.firestore {
           && request.resource.data.kind == resource.data.kind
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.get('carouselId', null) == resource.data.get('carouselId', null)
+          && (request.resource.data.get('linkedBoardId', null) == resource.data.get('linkedBoardId', null)
+            || linksMyBoard(request.resource.data))
           && (request.resource.data.get('bytes', 0) == resource.data.get('bytes', 0)
             || movesPhotoBytes(boardId, itemId, request.resource.data.bytes - resource.data.bytes));
 
