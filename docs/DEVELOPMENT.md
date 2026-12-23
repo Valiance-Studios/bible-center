@@ -4,7 +4,7 @@ Setting up a machine, running the app, testing, and known quirks. The diagram un
 
 ## Setup
 
-- Requires Java 21+ for the Firestore emulator. `firebase-tools` is a dev dependency.
+- Requires Java 25+ for the Firestore emulator. `firebase-tools` is a dev dependency.
 - New machine: `nvm install 26`, `nvm use 26`, `npm ci`, then `npx playwright install chromium`. The first emulator run downloads the emulator binaries.
 
 ## Repository Conventions
@@ -79,7 +79,7 @@ Oxlint lints, with type-aware rules and the React hooks rules, and Oxfmt formats
 - **A function's first call in the emulator is slow.** The Functions emulator starts a new Node worker for each function's first call, which can take over 5 seconds, Playwright's default wait, while the whole E2E suite runs at once. Assertions that wait on a Cloud Function's result pass `FUNCTION_RESULT_TIMEOUT_MS` from `apps/web/e2e/support/functions.ts`, so do the same in new tests that call one.
 - **Firestore indexes are not checked locally.** The emulators answer any query, including ones the hosted project rejects for lack of a composite index. When adding a query that filters on one field and orders by another, or orders by more than one, add its index to `firestore.indexes.json` and deploy it with `npm run deploy:staging -- --only firestore`, and to production with the next release.
 - **Deploy hooks in `firebase.json` must not need forward slashes.** On Windows, the Firebase CLI runs them through `cross-env`, which turns every `/` into `\`. File paths survive that, but a workspace name such as `@bible-center/functions` does not, so hooks call root scripts such as `build:functions` instead.
-- **npm audit:** production dependencies are clean, using `overrides` in `package.json` for a newer `@grpc/grpc-js` under the Firestore SDK. Moderate findings remain in dev tooling (such as `firebase-tools`), where the only suggested fixes are major downgrades.
+- **npm audit:** `npm audit` is clean. Two `overrides` in `package.json` keep it that way: a newer `@grpc/grpc-js` under the Firestore SDK, and `glob` 14 in place of the vulnerable `glob` 10 that `archiver-utils` and `exegesis` (both under `firebase-tools`) ask for. Remove each once those packages ask for a patched version themselves.
 - **Install scripts:** npm does not run dependencies' install scripts unless approved. The test suites and build pass without them.
 - **Vite+:** the npm scripts use the local copy, so a global `vp` is optional. `vite` is an alias for `@voidzero-dev/vite-plus-core`, in both `devDependencies` and `overrides`: to upgrade, change `vite-plus` and both aliases together, to the core version that `vite-plus` depends on.
 - **TypeScript:** `npm run check` type-checks with Vite+'s checker, a beta port of TypeScript 7, and `npm run type-check` with the installed TypeScript 6.0, which also builds the Cloud Functions. `type-check` is the authority if they differ.
