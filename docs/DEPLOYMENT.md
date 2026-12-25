@@ -328,6 +328,8 @@ In each project:
 
 ## Setting Up a Project
 
+A new project also needs its `firebaseapp.com` domain and its Cloud Functions address in the [Content Security Policy](../ARCHITECTURE.md#content-security-policy); a unit test fails until they are there.
+
 Everything a new project needs before its first deploy, in order. Production was set up this way; the sections above have the details.
 
 1. **Billing:** the Blaze plan, which Cloud Functions need, and a budget (see [Abuse Protections](#abuse-protections)).
