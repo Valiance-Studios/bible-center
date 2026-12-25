@@ -2,9 +2,11 @@ import type {CollectionSummary} from '@/firebase/collections';
 
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {annotationQueryKeys} from '@/components/annotationQueryKeys';
-import {createCollection, deleteCollection, listCollections, renameCollection} from '@/firebase/collections';
 
 const NO_COLLECTIONS: CollectionSummary[] = [];
+
+/** Loaded on first use, so the page shows without waiting for Firestore. */
+const repository = () => import('@/firebase/collections');
 
 /** A user's bookmark collections with their counts, and the ways to change them. With no user, there are none. */
 export function useCollections(uid: string | undefined) {
@@ -16,7 +18,7 @@ export function useCollections(uid: string | undefined) {
     refetch,
   } = useQuery({
     queryKey: annotationQueryKeys.collections(uid),
-    queryFn: () => listCollections(uid ?? ''),
+    queryFn: async () => (await repository()).listCollections(uid ?? ''),
     enabled: uid !== undefined,
     // Counts change with bookmarks, and this browser may not be the only one changing them.
     staleTime: 0,
@@ -25,12 +27,16 @@ export function useCollections(uid: string | undefined) {
   });
   // Every change refreshes the counts, the reader's chapters and My verses' lists.
   const onSettled = () => queryClient.invalidateQueries({queryKey: annotationQueryKeys.forUser(uid)});
-  const create = useMutation({mutationFn: (name: string) => createCollection(uid ?? '', name), onSettled});
-  const rename = useMutation({
-    mutationFn: ({id, name}: {id: string; name: string}) => renameCollection(uid ?? '', id, name),
+  const create = useMutation({
+    mutationFn: async (name: string) => (await repository()).createCollection(uid ?? '', name),
     onSettled,
   });
-  const remove = useMutation({mutationFn: deleteCollection, onSettled});
+  const rename = useMutation({
+    mutationFn: async ({id, name}: {id: string; name: string}) =>
+      (await repository()).renameCollection(uid ?? '', id, name),
+    onSettled,
+  });
+  const remove = useMutation({mutationFn: async (id: string) => (await repository()).deleteCollection(id), onSettled});
 
   return {
     collections: data,

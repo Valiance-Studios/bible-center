@@ -1,5 +1,5 @@
 import {getDoc, runTransaction, serverTimestamp, setDoc, Timestamp} from 'firebase/firestore';
-import {db} from './index';
+import {db} from './firestore';
 import {userRecordRef as userRef} from './userRecord';
 
 /** Mirrors `users/{uid}` in `firestore.rules`. */

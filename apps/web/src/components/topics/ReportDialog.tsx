@@ -5,7 +5,7 @@ import {REPORT_DETAILS_MAX_LENGTH, REPORT_REASONS} from '@bible-center/core';
 import {Alert, Button, Group, Modal, Radio, Stack, Text, Textarea} from '@mantine/core';
 import {formatTime} from '@/components/formatTime';
 import {SupportContact} from '@/components/SupportContact';
-import {limitOf} from '@/firebase/userRecord';
+import {limitOf} from '@/firebase/writeLimit';
 import {wasRefusedForBlock} from '@/stores/auth';
 
 interface ReportDialogProps {

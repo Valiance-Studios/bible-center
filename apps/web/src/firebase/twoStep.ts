@@ -11,7 +11,7 @@ import {
   TotpMultiFactorGenerator,
 } from 'firebase/auth';
 import qrcode from 'qrcode-generator';
-import {auth} from './index';
+import {auth} from './auth';
 
 /** What authenticator apps show the account as. */
 const ISSUER = 'Bible Center';

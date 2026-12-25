@@ -12,7 +12,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import {db} from './index';
+import {db} from './firestore';
 import {fetchFromServer} from './serverQuery';
 
 /** A topic someone started, waiting for a reviewer. */

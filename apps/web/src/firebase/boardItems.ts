@@ -23,7 +23,7 @@ import {
 import {BOARD_LIMITS, isHighlightColor, PHOTO_TYPES, VIDEO_ID_PATTERNS, VIDEO_PROVIDERS} from '@bible-center/core';
 
 import {boardsCollection, itemsOf} from './boards';
-import {db} from './index';
+import {db} from './firestore';
 import {fetchFromServer} from './serverQuery';
 import {readUserRecord, userRecordRef} from './userRecord';
 

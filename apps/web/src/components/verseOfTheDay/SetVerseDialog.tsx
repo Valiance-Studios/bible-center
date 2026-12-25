@@ -6,7 +6,6 @@ import {formatReference, isDateKey, referenceOf} from '@bible-center/core';
 import {Alert, Button, Group, Loader, Modal, Radio, Text, TextInput} from '@mantine/core';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useReferenceSpan} from '@/bible/useReferenceSpan';
-import {clearDailyVerse, setDailyVerse} from '@/firebase/dailyVerses';
 import {useSpanText} from '@/bible/useSpanText';
 import {chosenDailyVerseQuery, useAutomaticDailyVerse} from './dailyVerseQueries';
 import {updateSavedDailyVerse} from './savedDailyVerse';
@@ -59,6 +58,8 @@ function DailyVerseForm({uid, date, chosen, translation, onClose}: DailyVerseFor
   const verse = choice === 'automatic' ? automatic.data : checked.span;
   const save = useMutation({
     mutationFn: async (next: DailyVerse | null) => {
+      const {clearDailyVerse, setDailyVerse} = await import('@/firebase/dailyVerses');
+
       await (next ? setDailyVerse(uid, date, next) : clearDailyVerse(date));
 
       return next;

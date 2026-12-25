@@ -3,7 +3,7 @@ import type {StaffRole} from '@bible-center/core';
 import {parseStaffRole} from '@bible-center/core';
 import {collection, deleteDoc, doc, runTransaction, serverTimestamp, setDoc} from 'firebase/firestore';
 import {ROLES_COLLECTION} from './access';
-import {db} from './index';
+import {db} from './firestore';
 import {fetchFromServer} from './serverQuery';
 
 /** A reviewer or admin. Everyone else is a member, with no entry. */

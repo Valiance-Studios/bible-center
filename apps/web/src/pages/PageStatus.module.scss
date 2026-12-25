@@ -1,0 +1,16 @@
+$phone-width: 900px;
+
+/* What shows in place of a page: that it is loading, or that it could not be shown. Spaced as the pages are. */
+.content {
+  max-width: 820px;
+  padding: 28px 180px 64px 56px;
+
+  @media (max-width: $phone-width) {
+    max-width: none;
+    padding: 8px 16px 40px;
+  }
+}
+
+.text {
+  margin: 0 0 12px;
+}

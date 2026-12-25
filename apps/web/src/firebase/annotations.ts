@@ -23,7 +23,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 
-import {db} from './index';
+import {db} from './firestore';
 import {fetchFromServer} from './serverQuery';
 import {addToCount, readUserRecord, takeFromCount} from './userRecord';
 

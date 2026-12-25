@@ -4,7 +4,7 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 
 ## Project Status
 
-**V1 is complete.** Next come the features planned for after it; see [Next Steps](#next-steps).
+**V1 and boards are complete.** For what comes next, see [Next Steps](#next-steps).
 
 | Area | Status |
 | --- | --- |
@@ -14,13 +14,13 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Design mockups for V1 | Approved |
 | Highlight colors and bookmark collections | Released (#46, #48), with their data migrated in both projects |
 | Simpler collection controls on My verses | Released (#51) |
-| Boards | Released: the data, rules, `deleteBoard`, the Boards page, and the board with photos, videos, text, verses and carousels, its limits and its phone layout (#53, #54, #56). Board links (#57) are built on `feature/board-links`, in review. See [Boards](#boards) |
+| Boards | Released: the data, rules, `deleteBoard`, the Boards page, and the board with photos, videos, text, verses and carousels, its limits and its phone layout (#53, #54, #56), and board links (#58). See [Boards](#boards) |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
 
 ### Current State
 
-Last updated December 22, 2026.
+Last updated December 25, 2026.
 
 - **Repository:** [Valiance-Studios/bible-center](https://github.com/Valiance-Studios/bible-center) is public. Everything in V1 is merged. Check what has merged before starting new work.
 - **Hosted projects:** staging is `vs-bible-center-dev`, at [vs-bible-center-dev.web.app](https://vs-bible-center-dev.web.app). Production is `vs-bible-center-prod`, at [vs-bible-center.web.app](https://vs-bible-center.web.app), released automatically when a pull request merges to `main`. Branches are tried on staging by hand first; see [DEPLOYMENT.md](docs/DEPLOYMENT.md), which also covers the API key's restrictions and moving the debug token aside before deploying Hosting by hand.
@@ -29,10 +29,9 @@ Last updated December 22, 2026.
 
 ### Next Steps
 
-V1 is complete. Build what comes after it one branch at a time, from `main` or from the latest unmerged branch, in this order:
+V1 and boards are complete. Build what comes next one branch at a time, from `main` or from the latest unmerged branch:
 
-1. **Boards;** see [Boards](#boards). The design and its mockups, under "Boards" on the canvas, are approved, and everything in them is released. Board links (issue #57), from the mockups under "Links between boards, and the privacy notice", are on `feature/board-links`.
-2. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
+1. **AI topic suggestions:** the first function with a secret; see [AI Suggestions](#ai-suggestions).
 
 Later, if there is demand: plugins, and embeddings for search by meaning.
 
@@ -45,7 +44,6 @@ Waiting on the owner:
 
 To do when reached:
 
-- The main bundle is about 1.2 MB because every page loads Firebase and Mantine. Signed-out reading should not need Firestore or Auth up front, so split them out.
 - Add a Content Security Policy once the app's external origins are settled.
 - Move the SCSS modules' `px` font sizes to `rem`, so text follows the browser's text-size setting, as the Modern Web Guidance skill's `respect-os-text-scale` guide asks.
 - Add a skip link to the main content ahead of the header's navigation (WCAG 2.4.1), after its mockup is approved.
@@ -178,6 +176,26 @@ flowchart LR
   functions --> auth
   functions --> claude
 ```
+
+### App Loading
+
+Reading needs no account, so a page shows before Firebase loads. The home page comes with the app, and every other page is its own file, loaded by `lazyPage` when first opened.
+
+```mermaid
+flowchart TD
+  main["main.tsx, App.tsx<br/>layout and home page"] -- "route opened" --> page["lazyPage<br/>the page's own file"]
+  main -- "after the first render<br/>useAuthStore init" --> client["firebase/authClient.ts<br/>Firebase Auth"]
+  client -- "signed in, email verified" --> firestore["firebase/firestore.ts<br/>Firestore"]
+  page -- "a query or save that needs it" --> firestore
+  main -- "the day's verse, if not saved in the browser" --> firestore
+  client --> app["firebase/app.ts<br/>starts App Check"]
+  firestore --> app
+  page -- "file missing, as after a release" --> error["PageError<br/>reloads the tab once, then offers Try again"]
+```
+
+- **Keeping it that way:** code that a signed-out page or the layout uses imports the modules in `apps/web/src/firebase/` that need Firebase with `import()`, inside the query or save. A plain `import` there would put Firebase back in every visit. `writeLimit.ts` and `memoryKey.ts` hold what those pages need without it. Pages only for signed-in people, such as boards, can import them plainly. `apps/web/e2e/loading.spec.ts` checks that reading a chapter signed out does not load Firestore.
+- **After a release,** the previous release's files are gone, so a tab left open cannot load a page it has not opened yet. `PageError` reloads the tab, once until a page loads, so it cannot reload forever.
+- **If Firebase Auth cannot load,** reading still works, and the status is `accessCheckFailed`, so the sign-in page offers to check again.
 
 ### Repository Layout
 
@@ -1001,7 +1019,7 @@ This repository and the app are public, so assume hostile use. Vulnerabilities a
 
 - **Firestore** denies everything unless a collection opts in. Rules validate each field and tests cover them.
 - **Cloud Storage** holds only the photos on boards, and `storage.rules` denies everything else. Only a board's owner can reach its photos, and only up to the size reserved for each in Firestore.
-- **App Check** starts before Auth and Firestore make requests, and stays off against the emulators. It is enforced for Firestore and Authentication, and Cloud Storage covers it from its first deploy, so requests from anything but the deployed app, or a machine with a registered debug token, are rejected. See [DEPLOYMENT.md](docs/DEPLOYMENT.md#app-check-setup).
+- **App Check** starts before any Firebase service makes requests, since each takes its app from `apps/web/src/firebase/app.ts`, which starts it, and stays off against the emulators. It is enforced for Firestore and Authentication, and Cloud Storage covers it from its first deploy, so requests from anything but the deployed app, or a machine with a registered debug token, are rejected. See [DEPLOYMENT.md](docs/DEPLOYMENT.md#app-check-setup).
 - **Deploys** are refused without a site key, or with a debug token or emulator flag (`scripts/check-firebase-config.ts`).
 - **Secrets** live in Secret Manager. `VITE_` variables end up in the public bundle, so they never hold secrets.
 - **Paid or limited services** are reached only through Cloud Functions with App Check, sign-in where appropriate, per-user limits, and a budget cap.
@@ -1110,6 +1128,7 @@ Before finishing a change, check whether it touches a source below, and update t
 | Diagram | Sources | State |
 | --- | --- | --- |
 | [System Overview](#system-overview) | `firebase.json`, `apps/web/src/firebase/`, `apps/functions/`, `storage.rules` | Partly built |
+| [App Loading](#app-loading) | `apps/web/src/main.tsx`, `apps/web/src/App.tsx`, `apps/web/src/pages/lazyPage.tsx`, `apps/web/src/pages/PageError.tsx`, `apps/web/src/stores/auth.ts`, `apps/web/src/firebase/` | Built |
 | [Reading Flow](#reading-flow) | `apps/web/src/pages/ReaderPage.tsx`, `apps/web/src/bible/lastReading.ts`, `apps/web/src/components/reader/ContinueReading.tsx`, `apps/web/src/bible/translations.ts`, `scripts/build-bible-data.ts` | Built |
 | [Search](#search) | `apps/web/src/pages/SearchPage.tsx`, `packages/core/src/references.ts`, `apps/web/src/bible/phraseSearch.ts`, `scripts/build-bible-data.ts` | Built |
 | [Annotations](#annotations), data model, selection and pages | `firestore.rules`, `packages/core/src/annotations.ts`, `packages/core/src/collections.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/components/reader/ChapterVerses.tsx`, `apps/web/src/firebase/settings.ts`, `firestore.indexes.json`, `apps/web/src/components/annotationQueryKeys.ts`, `apps/web/src/components/myVerses/`, `apps/web/src/pages/MyVersesPage.tsx` | Built |
@@ -1125,6 +1144,6 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
 | [Bookmark Collections](#bookmark-collections), deleting one | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `firestore.rules` | Built |
-| [Boards](#boards): [data model and adding a photo](#board-data), [saving on the board, reading board links and saving a carousel](#on-the-board), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/firebase/boardItems.ts`, `apps/web/src/firebase/photos.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx`, `apps/web/src/pages/BoardPage.tsx` | Built; board links in review |
+| [Boards](#boards): [data model and adding a photo](#board-data), [saving on the board, reading board links and saving a carousel](#on-the-board), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/firebase/boardItems.ts`, `apps/web/src/firebase/photos.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx`, `apps/web/src/pages/BoardPage.tsx` | Built |
 | [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `packages/core/src/boards.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
 | [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |

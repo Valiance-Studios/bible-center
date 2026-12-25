@@ -6,46 +6,35 @@ import {MEMORIZE_PRACTICE_PATH} from '@/bible/paths';
 import {AppLayout} from '@/components/AppLayout';
 import {BOARD_PATH, BOARDS_PATH} from '@/components/boards/boardPaths';
 import {ContinueReading} from '@/components/reader/ContinueReading';
-import {BoardPage} from '@/pages/BoardPage';
-import {BoardsPage} from '@/pages/BoardsPage';
 import {HomePage} from '@/pages/HomePage';
-import {MemorizePage} from '@/pages/MemorizePage';
-import {MemorizePracticePage} from '@/pages/MemorizePracticePage';
-import {MyVersesPage} from '@/pages/MyVersesPage';
-import {PeoplePage} from '@/pages/PeoplePage';
-import {ReaderPage} from '@/pages/ReaderPage';
-import {ReviewPage} from '@/pages/ReviewPage';
-import {SearchPage} from '@/pages/SearchPage';
-import {PrivacyPage} from '@/pages/PrivacyPage';
-import {SignInPage} from '@/pages/SignInPage';
-import {TopicPage} from '@/pages/TopicPage';
-import {TopicsPage} from '@/pages/TopicsPage';
+import {lazyPage} from '@/pages/lazyPage';
 import {useAuthStore, wasRefusedForBlock} from '@/stores/auth';
 import {useTranslationSync} from '@/stores/useTranslationSync';
 import {mantineCssVariables, mantineTheme} from '@/theme/mantineTheme';
 
+// The home page comes with the app, and every other page loads when first opened.
 const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
       {path: '/', element: <HomePage />},
       {path: '/read', element: <ContinueReading />},
-      {path: '/read/:book/:chapter', element: <ReaderPage />},
-      {path: '/search', element: <SearchPage />},
-      {path: '/topics', element: <TopicsPage />},
-      {path: '/topics/:slug', element: <TopicPage />},
-      {path: '/memorize', element: <MemorizePage />},
-      {path: MEMORIZE_PRACTICE_PATH, element: <MemorizePracticePage />},
-      {path: '/my-verses', element: <MyVersesPage />},
-      {path: BOARDS_PATH, element: <BoardsPage />},
-      {path: '/review', element: <ReviewPage />},
-      {path: '/people', element: <PeoplePage />},
-      {path: '/privacy', element: <PrivacyPage />},
+      lazyPage('/read/:book/:chapter', async () => (await import('@/pages/ReaderPage')).ReaderPage),
+      lazyPage('/search', async () => (await import('@/pages/SearchPage')).SearchPage),
+      lazyPage('/topics', async () => (await import('@/pages/TopicsPage')).TopicsPage),
+      lazyPage('/topics/:slug', async () => (await import('@/pages/TopicPage')).TopicPage),
+      lazyPage('/memorize', async () => (await import('@/pages/MemorizePage')).MemorizePage),
+      lazyPage(MEMORIZE_PRACTICE_PATH, async () => (await import('@/pages/MemorizePracticePage')).MemorizePracticePage),
+      lazyPage('/my-verses', async () => (await import('@/pages/MyVersesPage')).MyVersesPage),
+      lazyPage(BOARDS_PATH, async () => (await import('@/pages/BoardsPage')).BoardsPage),
+      lazyPage('/review', async () => (await import('@/pages/ReviewPage')).ReviewPage),
+      lazyPage('/people', async () => (await import('@/pages/PeoplePage')).PeoplePage),
+      lazyPage('/privacy', async () => (await import('@/pages/PrivacyPage')).PrivacyPage),
     ],
   },
   // A board fills the window under its own bar, in place of the app's.
-  {path: BOARD_PATH, element: <BoardPage />},
-  {path: '/sign-in', element: <SignInPage />},
+  lazyPage(BOARD_PATH, async () => (await import('@/pages/BoardPage')).BoardPage),
+  lazyPage('/sign-in', async () => (await import('@/pages/SignInPage')).SignInPage),
   {path: '*', element: <Navigate to="/" replace />},
 ]);
 

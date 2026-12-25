@@ -23,7 +23,6 @@ import {AddVerseDialog} from '@/components/topics/AddVerseDialog';
 import {ReportDialog} from '@/components/topics/ReportDialog';
 import {startedTopicQuery} from '@/components/topics/startedTopicQuery';
 import {useTopicVotes} from '@/components/topics/useTopicVotes';
-import {reportVerse} from '@/firebase/topics';
 import {useAuthStore} from '@/stores/auth';
 import {useTranslationStore} from '@/stores/translation';
 import {nameFromSlug, topicQuery} from '@/topics/topicData';
@@ -264,6 +263,8 @@ function Topic({slug}: {slug: string}) {
     if (!uid || !reportTarget) {
       return;
     }
+
+    const {reportVerse} = await import('@/firebase/topics');
 
     await reportVerse(uid, {topic: slug, verseKey: reportTarget.key, reason, ...(details ? {details} : {})});
     setReportedKeys(new Set([...reportedKeys, reportTarget.key]));

@@ -1,9 +1,10 @@
 import {beforeEach, describe, expect, it, vi} from 'vite-plus/test';
 import {WRITE_LIMITS} from '@bible-center/core';
 import {Timestamp} from 'firebase/firestore';
-import {addToCount, addToCounts, stampAfterCooldown, takeFromCount, WriteLimitError} from '@/firebase/userRecord';
+import {addToCount, addToCounts, stampAfterCooldown, takeFromCount} from '@/firebase/userRecord';
+import {WriteLimitError} from '@/firebase/writeLimit';
 
-vi.mock('@/firebase', () => ({db: {}}));
+vi.mock('@/firebase/firestore', () => ({db: {}}));
 vi.mock('firebase/firestore', () => ({
   doc: (_: unknown, ...path: string[]) => path.join('/'),
   serverTimestamp: () => 'now',

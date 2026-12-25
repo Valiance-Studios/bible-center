@@ -2,7 +2,7 @@ import {beforeEach, describe, expect, it, vi} from 'vite-plus/test';
 import {getDocs, runTransaction} from 'firebase/firestore';
 import {listCommunityVerses, listMyVotes, reportVerse} from '@/firebase/topics';
 
-vi.mock('@/firebase', () => ({db: {}}));
+vi.mock('@/firebase/firestore', () => ({db: {}}));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
   collectionGroup: vi.fn(),

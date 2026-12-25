@@ -7,7 +7,7 @@ import {FlashCard} from '@/components/memorize/FlashCard';
 import {MemoryListBox} from '@/components/memorize/MemoryListBox';
 import {useMemoryList} from '@/components/memorize/useMemoryList';
 import {TranslationSelect} from '@/components/TranslationSelect';
-import {memoryKeyOf} from '@/firebase/memoryVerses';
+import {memoryKeyOf} from '@/firebase/memoryKey';
 import {useTranslationStore} from '@/stores/translation';
 import pageClasses from './AdminPage.module.scss';
 import classes from '@/components/memorize/Memorize.module.scss';

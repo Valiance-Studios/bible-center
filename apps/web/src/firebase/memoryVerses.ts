@@ -1,9 +1,10 @@
 import type {MemoryStatus, MemoryVerse} from '@bible-center/core';
 import type {QueryDocumentSnapshot, Timestamp} from 'firebase/firestore';
+import type {MemorySpan} from './memoryKey';
 
-import {topicVerseKey} from '@bible-center/core';
 import {collection, doc, runTransaction, serverTimestamp, updateDoc} from 'firebase/firestore';
-import {db} from './index';
+import {db} from './firestore';
+import {memoryKeyOf} from './memoryKey';
 import {fetchFromServer} from './serverQuery';
 import {addToCount, readUserRecord, takeFromCount} from './userRecord';
 
@@ -12,17 +13,9 @@ export interface MemoryListEntry extends MemoryVerse {
   key: string;
 }
 
-/** A passage by its first and last verse ids. */
-export type MemorySpan = Pick<MemoryVerse, 'startVerse' | 'endVerse'>;
-
 /** Mirrors `users/{uid}/memoryVerses/{key}` in `firestore.rules`, keyed like a topic's verses. */
 function memoryVersesOf(uid: string) {
   return collection(db, 'users', uid, 'memoryVerses');
-}
-
-/** The key a passage is stored under, such as `19023001-19023002`. */
-export function memoryKeyOf({startVerse, endVerse}: MemorySpan): string {
-  return topicVerseKey(startVerse, endVerse);
 }
 
 function toEntry(document: QueryDocumentSnapshot): MemoryListEntry {

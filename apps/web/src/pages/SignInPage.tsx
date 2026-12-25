@@ -264,9 +264,13 @@ function AccessCheckFailedPanel() {
   return (
     <>
       <h1 className={classes.title}>Could not check your access</h1>
-      <p
-        className={classes.body}
-      >{`You are signed in as ${email}, but checking this account's access did not work. You can still read and search everything.`}</p>
+      <p className={classes.body}>
+        {/* Without an email, Firebase Auth itself could not be loaded, so nobody is known to be signed in. */}
+        {email
+          ? `You are signed in as ${email}, but checking this account's access did not work. `
+          : 'Checking whether you are signed in did not work. '}
+        You can still read and search everything.
+      </p>
       <div className={classes.fields}>
         {error && <Alert color="red">{error}</Alert>}
         <Button
@@ -282,11 +286,13 @@ function AccessCheckFailedPanel() {
       <p className={classes.switch}>
         <Link to="/">Back to the home page</Link>
       </p>
-      <p className={classes.switch}>
-        <button type="button" className={classes.textButton} onClick={() => void signOut()}>
-          Sign out
-        </button>
-      </p>
+      {email && (
+        <p className={classes.switch}>
+          <button type="button" className={classes.textButton} onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </p>
+      )}
     </>
   );
 }

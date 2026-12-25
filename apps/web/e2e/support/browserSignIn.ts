@@ -13,8 +13,8 @@ import {
   signInWithCredential,
 } from 'firebase/auth';
 
-/** The app's Firebase module, as the dev server serves it, so this shares the app's Auth instance. */
-const APP_FIREBASE_MODULE = '/src/firebase/index.ts';
+/** The app's Firebase Auth module, as the dev server serves it, so this shares the app's Auth instance. */
+const APP_FIREBASE_MODULE = '/src/firebase/auth.ts';
 
 let pending: {resolver: MultiFactorResolver; verificationId: string} | null = null;
 

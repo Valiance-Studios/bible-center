@@ -1,7 +1,5 @@
 import '@mantine/core/styles.css';
 import '@/styles/main.scss';
-// Starts Firebase (and App Check) before anything can make a request.
-import '@/firebase';
 
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';

@@ -1,6 +1,6 @@
 import {connectFunctionsEmulator, getFunctions} from 'firebase/functions';
 import {emulatorHosts, useEmulators} from './config';
-import {firebaseApp} from './index';
+import {firebaseApp} from './app';
 
 /**
  * Bible Center's Cloud Functions, in `apps/functions`, for the features that call one. Calls carry the App Check

@@ -9,7 +9,7 @@ import {useAuthStore} from '@/stores/auth';
 
 const user = vi.hoisted(() => ({uid: 'grace', email: 'grace@example.com'}));
 
-vi.mock('@/firebase', () => ({auth: {currentUser: user}, db: {}}));
+vi.mock('@/firebase/auth', () => ({auth: {currentUser: user}}));
 vi.mock('@/firebase/twoStep', () => ({
   confirmItIsYou: vi.fn(),
   finishAuthenticatorSetup: vi.fn(),

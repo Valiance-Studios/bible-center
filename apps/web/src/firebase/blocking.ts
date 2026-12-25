@@ -4,7 +4,7 @@ import {FirebaseError} from 'firebase/app';
 import {collection, deleteDoc, doc, getDoc, Timestamp} from 'firebase/firestore';
 import {httpsCallable} from 'firebase/functions';
 import {functions} from './functions';
-import {db} from './index';
+import {db} from './firestore';
 import {BLOCKED_USERS_COLLECTION} from './access';
 import {fetchFromServer} from './serverQuery';
 
