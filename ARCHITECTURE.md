@@ -44,7 +44,6 @@ Waiting on the owner:
 
 To do when reached:
 
-- Add a Content Security Policy once the app's external origins are settled.
 - Move the SCSS modules' `px` font sizes to `rem`, so text follows the browser's text-size setting, as the Modern Web Guidance skill's `respect-os-text-scale` guide asks.
 - Add a skip link to the main content ahead of the header's navigation (WCAG 2.4.1), after its mockup is approved.
 - Check the first phrase search on a real phone, and move indexing to a Web Worker if it is slow.
@@ -1023,7 +1022,25 @@ This repository and the app are public, so assume hostile use. Vulnerabilities a
 - **Deploys** are refused without a site key, or with a debug token or emulator flag (`scripts/check-firebase-config.ts`).
 - **Secrets** live in Secret Manager. `VITE_` variables end up in the public bundle, so they never hold secrets.
 - **Paid or limited services** are reached only through Cloud Functions with App Check, sign-in where appropriate, per-user limits, and a budget cap.
-- **Hosting** sends `nosniff`, `X-Frame-Options` and `Referrer-Policy` headers. A Content Security Policy is still to be added, once the app's external origins are settled.
+- **Hosting** sends `nosniff`, `X-Frame-Options` and `Referrer-Policy` headers, and the Content Security Policy below.
+
+### Content Security Policy
+
+`firebase.json` sends one policy with every page, for both projects. The browser blocks whatever it does not list, so text that somehow became a script could not run, load code from elsewhere or send data to another site.
+
+| Directive | Allows, besides the site itself | For |
+| --- | --- | --- |
+| `script-src` | `apis.google.com`, and `/recaptcha/` on `www.google.com` and `www.gstatic.com` | Google sign-in's popup, App Check |
+| `style-src`, `font-src` | Google Fonts, and inline styles | Fonts; Mantine adds its styles inline |
+| `img-src` | `data:`, `blob:`, `i.ytimg.com` | The two-step QR code, board photos, YouTube stills |
+| `connect-src` | Each Firebase service's address, both projects' Cloud Functions, reCAPTCHA | Firebase, App Check |
+| `frame-src` | Both projects' `firebaseapp.com`, reCAPTCHA, YouTube, Vimeo and Facebook | Sign-in, App Check, board videos |
+| `object-src`, `base-uri`, `frame-ancestors` | Nothing at all | Plugins, changed base addresses, and other sites framing the app |
+
+- **A list of hosts, not nonces.** Hosting serves static files, so it cannot put a new nonce in each response. A list is weaker if a listed host serves something abusable, which is why the Google hosts are limited to `/recaptcha/` where they can be. The app also never inserts HTML from text (no `dangerouslySetInnerHTML`).
+- **Not used:** Trusted Types, since Mantine writes its styles through `innerHTML`, and violation reports, since there is no service to receive them.
+- **The dev server sends it too,** with Vite's inline script and the emulators added (`scripts/content-security-policy.ts`), so every E2E test runs under it.
+- **To use a new outside address,** such as another video provider, add it to the policy in `firebase.json`, to the narrowest directive that works, and restart the dev server.
 
 ### Write Limits
 
