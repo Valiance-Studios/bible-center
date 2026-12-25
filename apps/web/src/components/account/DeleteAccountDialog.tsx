@@ -66,7 +66,12 @@ export function DeleteAccountDialog({opened, onClose}: DeleteAccountDialogProps)
       <TextInput
         mt="md"
         size="md"
-        label={`Type ${CONFIRMATION} to confirm`}
+        label={
+          <>
+            Type <strong>{CONFIRMATION}</strong> to confirm
+          </>
+        }
+        labelProps={{fw: 400}}
         autoComplete="off"
         value={typed}
         onChange={(event) => setTyped(event.currentTarget.value)}
