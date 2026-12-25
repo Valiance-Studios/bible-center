@@ -2,10 +2,12 @@ import type {TopicSpan} from '@/firebase/topics';
 
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {topicVerseKey} from '@bible-center/core';
-import {listCommunityVerses, listMyVotes, listRemovedVerseKeys, removeUpvote, upvoteVerse} from '@/firebase/topics';
 import {topicQueryKeys} from './topicQueryKeys';
 
 const NONE = new Set<string>();
+
+/** Loaded on first use, so the page shows without waiting for Firestore. */
+const repository = () => import('@/firebase/topics');
 
 /**
  * A topic's Bible Center upvotes, which of them are this user's, the verses reviewers removed, and the ways
@@ -15,7 +17,7 @@ export function useTopicVotes(slug: string, uid: string | undefined) {
   const queryClient = useQueryClient();
   const verses = useQuery({
     queryKey: topicQueryKeys.verses(slug),
-    queryFn: () => listCommunityVerses(slug),
+    queryFn: async () => (await repository()).listCommunityVerses(slug),
     // Other people vote too.
     staleTime: 0,
     // Being offline counts as a failure here (see fetchFromServer), so give a brief one time to pass.
@@ -23,13 +25,13 @@ export function useTopicVotes(slug: string, uid: string | undefined) {
   });
   const removed = useQuery({
     queryKey: topicQueryKeys.removed(slug),
-    queryFn: () => listRemovedVerseKeys(slug),
+    queryFn: async () => (await repository()).listRemovedVerseKeys(slug),
     staleTime: 0,
     retry: 4,
   });
   const mine = useQuery({
     queryKey: topicQueryKeys.mine(slug, uid),
-    queryFn: () => listMyVotes(uid ?? '', slug),
+    queryFn: async () => (await repository()).listMyVotes(uid ?? '', slug),
     enabled: uid !== undefined,
     staleTime: 0,
     retry: 4,
@@ -56,8 +58,9 @@ export function useTopicVotes(slug: string, uid: string | undefined) {
     upvote: (span: TopicSpan, startTopicName?: string) =>
       change.mutateAsync({
         key: topicVerseKey(span.startVerse, span.endVerse),
-        run: (userId) => upvoteVerse(userId, slug, span, startTopicName),
+        run: async (userId) => (await repository()).upvoteVerse(userId, slug, span, startTopicName),
       }),
-    removeUpvote: (key: string) => change.mutateAsync({key, run: (userId) => removeUpvote(userId, slug, key)}),
+    removeUpvote: (key: string) =>
+      change.mutateAsync({key, run: async (userId) => (await repository()).removeUpvote(userId, slug, key)}),
   };
 }

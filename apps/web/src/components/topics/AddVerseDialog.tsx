@@ -7,7 +7,7 @@ import {Alert, Button, Group, Modal, Text, TextInput} from '@mantine/core';
 import {useReferenceSpan} from '@/bible/useReferenceSpan';
 import {formatTime} from '@/components/formatTime';
 import {SupportContact} from '@/components/SupportContact';
-import {limitOf} from '@/firebase/userRecord';
+import {limitOf} from '@/firebase/writeLimit';
 import {wasRefusedForBlock} from '@/stores/auth';
 import classes from './AddVerseDialog.module.scss';
 

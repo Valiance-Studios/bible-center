@@ -1,10 +1,12 @@
 import type {MemoryStatus} from '@bible-center/core';
-import type {MemorySpan} from '@/firebase/memoryVerses';
+import type {MemorySpan} from '@/firebase/memoryKey';
 
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {addMemoryVerse, listMemoryVerses, recordPractice, removeMemoryVerse} from '@/firebase/memoryVerses';
-import {limitOf} from '@/firebase/userRecord';
+import {limitOf} from '@/firebase/writeLimit';
 import {useAuthStore} from '@/stores/auth';
+
+/** Loaded on first use, so the page shows without waiting for Firestore. */
+const repository = () => import('@/firebase/memoryVerses');
 
 export type MemoryList = ReturnType<typeof useMemoryList>;
 
@@ -28,7 +30,11 @@ export function useMemoryList() {
   const isBlocked = useAuthStore((state) => state.status === 'allowed' && state.isBlocked);
   const queryClient = useQueryClient();
   const queryKey = memoryListKey(uid);
-  const list = useQuery({queryKey, queryFn: () => listMemoryVerses(uid ?? ''), enabled: uid !== undefined});
+  const list = useQuery({
+    queryKey,
+    queryFn: async () => (await repository()).listMemoryVerses(uid ?? ''),
+    enabled: uid !== undefined,
+  });
   const refresh = () => queryClient.invalidateQueries({queryKey});
   const requireUid = () => {
     if (!uid) {
@@ -37,13 +43,20 @@ export function useMemoryList() {
 
     return uid;
   };
-  const add = useMutation({mutationFn: (span: MemorySpan) => addMemoryVerse(requireUid(), span), onSettled: refresh});
-  const practice = useMutation({
-    // Practicing still works for a blocked account; it just is not recorded.
-    mutationFn: async ({key, status}: Practice) => (isBlocked ? undefined : recordPractice(requireUid(), key, status)),
+  const add = useMutation({
+    mutationFn: async (span: MemorySpan) => (await repository()).addMemoryVerse(requireUid(), span),
     onSettled: refresh,
   });
-  const remove = useMutation({mutationFn: (key: string) => removeMemoryVerse(requireUid(), key), onSettled: refresh});
+  const practice = useMutation({
+    // Practicing still works for a blocked account; it just is not recorded.
+    mutationFn: async ({key, status}: Practice) =>
+      isBlocked ? undefined : (await repository()).recordPractice(requireUid(), key, status),
+    onSettled: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: async (key: string) => (await repository()).removeMemoryVerse(requireUid(), key),
+    onSettled: refresh,
+  });
 
   return {
     /** Whether this user can keep a list at all. */

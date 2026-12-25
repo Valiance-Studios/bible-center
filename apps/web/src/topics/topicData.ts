@@ -1,7 +1,6 @@
 import type {TopicFile} from '@bible-center/core';
 
 import {normalizeTopicName, topicSlug} from '@bible-center/core';
-import {listApprovedTopicNames} from '@/firebase/topics';
 import {fetchStaticJson} from '@/staticData';
 
 /** Shown on the home page and the Topics page. A fixed list for now; see "Open Items" in ARCHITECTURE.md. */
@@ -23,7 +22,7 @@ export function topicQuery(slug: string) {
 /** The approved topics people started, or none if they cannot be loaded, so OpenBible's topics still show. */
 async function approvedTopicNames(): Promise<string[]> {
   try {
-    return await listApprovedTopicNames();
+    return await (await import('@/firebase/topics')).listApprovedTopicNames();
   } catch (error) {
     console.error('Could not load the topics people started', error);
 

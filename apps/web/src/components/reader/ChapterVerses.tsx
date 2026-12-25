@@ -39,7 +39,6 @@ import {collectionNameOf, joinNames} from '@/components/collections/collectionNa
 import {useCollections} from '@/components/collections/useCollections';
 import {HIGHLIGHT_COLOR_NAMES} from '@/components/highlightColors';
 import {VerseText} from '@/components/VerseText';
-import {newCollectionId} from '@/firebase/collections';
 import {useAuthStore} from '@/stores/auth';
 import {BookmarkChoices} from './BookmarkChoices';
 import {HighlightSwatches} from './HighlightSwatches';
@@ -190,12 +189,17 @@ export function ChapterVerses({
    */
   async function saveBookmarkChoice(span: VerseSpan, {checked, newNames}: BookmarkChoice): Promise<void> {
     const plan = planBookmarkSave(bookmarks, span, checked);
-    const addTo = [
-      ...offeredCollections.filter(({id}) => plan.addTo.includes(id)),
-      ...newNames.map((name) => ({id: newCollectionId(user?.uid ?? ''), name})),
-    ];
+
     // Closes the tools, and the popover with them, once saved.
-    await change(() => saveBookmarks(versesOf(span), addTo, plan.removes));
+    await change(async () => {
+      const {newCollectionId} = await import('@/firebase/collections');
+      const addTo = [
+        ...offeredCollections.filter(({id}) => plan.addTo.includes(id)),
+        ...newNames.map((name) => ({id: newCollectionId(user?.uid ?? ''), name})),
+      ];
+
+      await saveBookmarks(versesOf(span), addTo, plan.removes);
+    });
   }
 
   /**

@@ -1,10 +1,11 @@
-import type {MemoryListEntry, MemorySpan} from '@/firebase/memoryVerses';
+import type {MemorySpan} from '@/firebase/memoryKey';
+import type {MemoryListEntry} from '@/firebase/memoryVerses';
 import type {MemoryList} from './useMemoryList';
 
 import {Link} from 'react-router';
 import {WRITE_LIMITS} from '@bible-center/core';
 import {Button, Loader} from '@mantine/core';
-import {memoryKeyOf} from '@/firebase/memoryVerses';
+import {memoryKeyOf} from '@/firebase/memoryKey';
 import classes from './Memorize.module.scss';
 
 interface MemoryListBoxProps {

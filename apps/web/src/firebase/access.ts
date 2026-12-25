@@ -3,7 +3,7 @@ import type {Role} from '@bible-center/core';
 
 import {parseRole} from '@bible-center/core';
 import {doc, getDoc} from 'firebase/firestore';
-import {db} from './index';
+import {db} from './firestore';
 
 /** Reviewers and admins, keyed by lowercase email. Mirrors `roles` in `firestore.rules`. */
 export const ROLES_COLLECTION = 'roles';

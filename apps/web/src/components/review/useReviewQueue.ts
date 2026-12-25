@@ -4,9 +4,11 @@ import type {PendingTopic} from '@/firebase/review';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {groupReports} from '@bible-center/core';
 import {topicQueryKeys} from '@/components/topics/topicQueryKeys';
-import {decideTopic, listOpenReports, listPendingTopics, resolveReports} from '@/firebase/review';
 import {useAuthStore} from '@/stores/auth';
 import {topicNamesQuery} from '@/topics/topicData';
+
+/** Loaded on first use, so the account menu can use this without waiting for Firestore. */
+const repository = () => import('@/firebase/review');
 
 /** A reported verse, and what a reviewer decided in this session, if anything. */
 export interface ReportItem {
@@ -31,6 +33,7 @@ const REVIEW_QUEUE_KEY = ['reviewQueue'] as const;
 const REVIEW_QUEUE_STALE_MS = 60_000;
 
 async function loadQueue(): Promise<ReviewQueue> {
+  const {listOpenReports, listPendingTopics} = await repository();
   const [reports, topics] = await Promise.all([listOpenReports(), listPendingTopics()]);
 
   return {
@@ -66,7 +69,7 @@ export function useReviewQueue(enabled: boolean) {
   const resolve = useMutation({
     mutationFn: async ({item, outcome}: {item: ReportItem; outcome: ReportOutcome}) => {
       if (uid) {
-        await resolveReports(uid, item.group, outcome);
+        await (await repository()).resolveReports(uid, item.group, outcome);
       }
     },
     onSuccess: (_, {item, outcome}) => {
@@ -80,7 +83,7 @@ export function useReviewQueue(enabled: boolean) {
   const decide = useMutation({
     mutationFn: async ({item, decision}: {item: TopicItem; decision: TopicDecision}) => {
       if (uid) {
-        await decideTopic(uid, item.topic.slug, decision);
+        await (await repository()).decideTopic(uid, item.topic.slug, decision);
       }
     },
     onSuccess: (_, {item, decision}) => {

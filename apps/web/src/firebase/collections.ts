@@ -16,7 +16,7 @@ import {
 import {httpsCallable} from 'firebase/functions';
 import {annotationsOf, removeAnnotations} from './annotations';
 import {functions} from './functions';
-import {db} from './index';
+import {db} from './firestore';
 import {fetchFromServer} from './serverQuery';
 import {addToCount, addToCounts, readUserRecord} from './userRecord';
 

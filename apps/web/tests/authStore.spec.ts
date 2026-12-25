@@ -12,9 +12,11 @@ import {
 } from '@/firebase/twoStep';
 import {useAuthStore} from '@/stores/auth';
 
-const firebaseState = vi.hoisted(() => ({auth: {currentUser: null as unknown}}));
+const firebaseState = vi.hoisted(() => ({
+  auth: {currentUser: null as unknown, authStateReady: () => Promise.resolve()},
+}));
 
-vi.mock('@/firebase', () => ({auth: firebaseState.auth, db: {}}));
+vi.mock('@/firebase/auth', () => ({auth: firebaseState.auth}));
 vi.mock('@/firebase/access', () => ({getAccess: vi.fn(), isAccountBlocked: vi.fn()}));
 vi.mock('@/firebase/settings', () => ({recordFirstSignIn: vi.fn()}));
 vi.mock('@/firebase/twoStep', () => ({
@@ -49,17 +51,21 @@ function makeUser(overrides: Partial<User> = {}): User {
 
 /** Starts the store and reports this user the way Firebase would. */
 async function reportUser(user: User | null): Promise<void> {
-  useAuthStore.getState().init();
+  const stop = useAuthStore.getState().init();
+
+  await vi.waitFor(() => expect(onAuthStateChanged).toHaveBeenCalled());
 
   const listener = vi.mocked(onAuthStateChanged).mock.lastCall?.[1] as (user: User | null) => void;
 
   listener(user);
   await vi.waitFor(() => expect(useAuthStore.getState().status).not.toBe('loading'));
+  stop();
 }
 
 describe('auth store', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(onAuthStateChanged).mockReturnValue(() => {});
     firebaseState.auth.currentUser = null;
     useAuthStore.setState({status: 'loading', user: null});
     vi.mocked(recordFirstSignIn).mockResolvedValue(new Date('2026-11-01T00:00:00Z'));
@@ -140,6 +146,25 @@ describe('auth store', () => {
 
     await expect(useAuthStore.getState().recheckBlocked()).resolves.toBe(true);
     expect(useAuthStore.getState().isBlocked).toBe(true);
+  });
+
+  it('does not follow the auth state if stopped before Firebase Auth loads', async () => {
+    useAuthStore.getState().init()();
+    await import('@/firebase/authClient');
+    await Promise.resolve();
+
+    expect(onAuthStateChanged).not.toHaveBeenCalled();
+  });
+
+  it('follows the auth state once when started, stopped and started again, as in strict mode', async () => {
+    useAuthStore.getState().init()();
+
+    const stop = useAuthStore.getState().init();
+
+    await vi.waitFor(() => expect(onAuthStateChanged).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(onAuthStateChanged).toHaveBeenCalledOnce();
+    stop();
   });
 
   it('is signed out when Firebase reports no user', async () => {

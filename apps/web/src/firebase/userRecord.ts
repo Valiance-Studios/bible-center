@@ -3,7 +3,8 @@ import type {DocumentData, Transaction} from 'firebase/firestore';
 
 import {cooldownEndsAt, WRITE_LIMITS} from '@bible-center/core';
 import {doc, serverTimestamp, Timestamp} from 'firebase/firestore';
-import {db} from './index';
+import {db} from './firestore';
+import {WriteLimitError} from './writeLimit';
 
 /** Each user's own record, `users/{uid}`, holding their settings, when they were first seen, and their limits. */
 export function userRecordRef(uid: string) {
@@ -23,23 +24,6 @@ const STAMP_FIELDS: Record<CooldownKind, string> = {
   report: 'lastReportAt',
   topic: 'lastTopicAt',
 };
-
-/** What stopped a write: a full count, or a cooldown still running. */
-export type WriteLimit = {type: 'count'; kind: CountedKind} | {type: 'cooldown'; kind: CooldownKind; endsAt: Date};
-
-export class WriteLimitError extends Error {
-  readonly limit: WriteLimit;
-
-  constructor(limit: WriteLimit) {
-    super(limit.type === 'count' ? `The ${limit.kind} limit is reached.` : `Wait until ${limit.endsAt.toISOString()}.`);
-    this.limit = limit;
-  }
-}
-
-/** The limit that stopped a write, or null if it failed for another reason. */
-export function limitOf(error: unknown): WriteLimit | null {
-  return error instanceof WriteLimitError ? error.limit : null;
-}
 
 /** The user's record as a transaction sees it, empty if it does not exist yet. */
 export async function readUserRecord(transaction: Transaction, uid: string): Promise<DocumentData> {

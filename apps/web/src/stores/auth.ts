@@ -1,28 +1,13 @@
 import type {MultiFactorResolver, User} from 'firebase/auth';
 import type {Role} from '@bible-center/core';
 
-import {
-  createUserWithEmailAndPassword,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut as signOutFirebase,
-  updateProfile,
-} from 'firebase/auth';
 import {create} from 'zustand';
-import {auth} from '@/firebase';
-import {FirebaseError} from 'firebase/app';
-import {getAccess, isAccountBlocked} from '@/firebase/access';
-import {recordFirstSignIn} from '@/firebase/settings';
-import {
-  finishTwoStepSignIn,
-  hasEnrolledSecondFactor,
-  signedInWithSecondFactor,
-  twoStepResolverFor,
-} from '@/firebase/twoStep';
+
+// Loaded after the page shows, so reading does not wait for Firebase. Only a signed-in account needs Firestore.
+const loadAuthClient = () => import('@/firebase/authClient');
+type AuthClient = Awaited<ReturnType<typeof loadAuthClient>>;
+const loadAccess = () => import('@/firebase/access');
+const loadSettings = () => import('@/firebase/settings');
 
 /**
  * Where the current visitor stands. Reading is open in every state; `allowed` is what will unlock
@@ -89,7 +74,7 @@ const NO_ACCESS = {
 /** A failed check counts as not blocked: the rules still refuse a blocked account's writes. */
 async function isBlockedOrUnknown(uid: string): Promise<boolean> {
   try {
-    return await isAccountBlocked(uid);
+    return await (await loadAccess()).isAccountBlocked(uid);
   } catch (error) {
     console.error('Could not check whether the account is blocked', error);
 
@@ -100,7 +85,7 @@ async function isBlockedOrUnknown(uid: string): Promise<boolean> {
 /** A failure here only leaves the account's age unknown, so it must not cost the person their access. */
 async function accountCreatedAtOf(uid: string): Promise<Date | null> {
   try {
-    return await recordFirstSignIn(uid);
+    return await (await loadSettings()).recordFirstSignIn(uid);
   } catch (error) {
     console.error('Could not record the first sign-in', error);
 
@@ -116,7 +101,7 @@ async function accessFor(user: User): Promise<Access> {
   let role: Role | null;
 
   try {
-    role = await getAccess(user);
+    role = await (await loadAccess()).getAccess(user);
   } catch (error) {
     console.error('Could not check access', error);
 
@@ -128,6 +113,7 @@ async function accessFor(user: User): Promise<Access> {
     return {status: 'unverified', ...NO_ACCESS};
   }
 
+  const {hasEnrolledSecondFactor, signedInWithSecondFactor} = await loadAuthClient();
   const isBlocked = await isBlockedOrUnknown(user.uid);
   const twoStep = {hasSecondFactor: await signedInWithSecondFactor(user), isEnrolled: hasEnrolledSecondFactor(user)};
 
@@ -144,6 +130,9 @@ async function accessFor(user: User): Promise<Access> {
 export const useAuthStore = create<AuthState>((set) => {
   /** Identifies the newest update, so a slow access check cannot overwrite a later sign-in or sign-out. */
   let latestUpdate = 0;
+  /** Whether the app wants the auth state followed, which starts once Firebase Auth loads. */
+  let isFollowing = false;
+  let stopListening: (() => void) | null = null;
 
   async function applyUser(user: User | null): Promise<AuthStatus> {
     const update = ++latestUpdate;
@@ -163,12 +152,25 @@ export const useAuthStore = create<AuthState>((set) => {
     return access.status;
   }
 
+  /** Starts following the auth state, unless that has started already or is no longer wanted. */
+  async function follow(): Promise<void> {
+    const {auth, onAuthStateChanged} = await loadAuthClient();
+
+    if (isFollowing && !stopListening) {
+      stopListening = onAuthStateChanged(auth, (user) => {
+        void applyUser(user);
+      });
+    }
+  }
+
   /** Runs a sign-in, keeping it waiting for a code when the account has two-step sign-in. */
-  async function signInWith(attempt: () => Promise<unknown>): Promise<void> {
+  async function signInWith(attempt: (client: AuthClient) => Promise<unknown>): Promise<void> {
+    const client = await loadAuthClient();
+
     try {
-      await attempt();
+      await attempt(client);
     } catch (error) {
-      const twoStepResolver = twoStepResolverFor(error);
+      const twoStepResolver = client.twoStepResolverFor(error);
 
       if (!twoStepResolver) {
         throw error;
@@ -184,19 +186,33 @@ export const useAuthStore = create<AuthState>((set) => {
     twoStepResolver: null,
     ...NO_ACCESS,
 
-    init: () =>
-      onAuthStateChanged(auth, (user) => {
-        void applyUser(user);
-      }),
+    init: () => {
+      isFollowing = true;
+      follow().catch((error: unknown) => {
+        console.error('Could not load Firebase Auth', error);
+        // Reading still works, and the sign-in page offers to try again, through recheckAccess.
+        set({status: 'accessCheckFailed', user: null, ...NO_ACCESS});
+      });
 
-    signInWithGoogle: () => signInWith(() => signInWithPopup(auth, new GoogleAuthProvider())),
+      return () => {
+        isFollowing = false;
+        stopListening?.();
+        stopListening = null;
+      };
+    },
 
-    signInWithEmail: (email, password) => signInWith(() => signInWithEmailAndPassword(auth, email, password)),
+    signInWithGoogle: () =>
+      signInWith(({auth, GoogleAuthProvider, signInWithPopup}) => signInWithPopup(auth, new GoogleAuthProvider())),
+
+    signInWithEmail: (email, password) =>
+      signInWith(({auth, signInWithEmailAndPassword}) => signInWithEmailAndPassword(auth, email, password)),
 
     finishTwoStep: async (code) => {
       const resolver = useAuthStore.getState().twoStepResolver;
 
       if (resolver) {
+        const {finishTwoStepSignIn} = await loadAuthClient();
+
         await finishTwoStepSignIn(resolver, code);
         set({twoStepResolver: null});
       }
@@ -205,6 +221,7 @@ export const useAuthStore = create<AuthState>((set) => {
     cancelTwoStep: () => set({twoStepResolver: null}),
 
     register: async (name, email, password) => {
+      const {auth, createUserWithEmailAndPassword, sendEmailVerification, updateProfile} = await loadAuthClient();
       const {user} = await createUserWithEmailAndPassword(auth, email, password);
 
       await updateProfile(user, {displayName: name});
@@ -213,15 +230,27 @@ export const useAuthStore = create<AuthState>((set) => {
       await applyUser(user);
     },
 
-    sendPasswordReset: (email) => sendPasswordResetEmail(auth, email),
+    sendPasswordReset: async (email) => {
+      const {auth, sendPasswordResetEmail} = await loadAuthClient();
+
+      await sendPasswordResetEmail(auth, email);
+    },
 
     resendVerificationEmail: async () => {
+      const {auth, sendEmailVerification} = await loadAuthClient();
+
       if (auth.currentUser) {
         await sendEmailVerification(auth.currentUser);
       }
     },
 
     recheckAccess: async () => {
+      const {auth} = await loadAuthClient();
+
+      // Following has not started if Firebase Auth could not be loaded before.
+      await follow();
+      await auth.authStateReady();
+
       const user = auth.currentUser;
 
       if (!user) {
@@ -236,6 +265,7 @@ export const useAuthStore = create<AuthState>((set) => {
     },
 
     recheckBlocked: async () => {
+      const {auth} = await loadAuthClient();
       const uid = auth.currentUser?.uid;
       const isBlocked = uid ? await isBlockedOrUnknown(uid) : false;
 
@@ -244,7 +274,11 @@ export const useAuthStore = create<AuthState>((set) => {
       return isBlocked;
     },
 
-    signOut: () => signOutFirebase(auth),
+    signOut: async () => {
+      const {auth, signOut: signOutFirebase} = await loadAuthClient();
+
+      await signOutFirebase(auth);
+    },
   };
 });
 
@@ -253,6 +287,8 @@ export const useAuthStore = create<AuthState>((set) => {
  * when the rules refused it, and updates the store so the pages show the blocked notice.
  */
 export async function wasRefusedForBlock(error: unknown): Promise<boolean> {
+  const {FirebaseError} = await import('firebase/app');
+
   return (
     error instanceof FirebaseError && error.code === 'permission-denied' && useAuthStore.getState().recheckBlocked()
   );

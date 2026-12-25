@@ -14,7 +14,7 @@ import {
 
 import {previewBlocks} from '@/components/boards/previewBlocks';
 
-vi.mock('@/firebase', () => ({db: {}}));
+vi.mock('@/firebase/firestore', () => ({db: {}}));
 vi.mock('@/firebase/boards', () => ({boardsCollection: vi.fn(), itemsOf: vi.fn()}));
 vi.mock('@/firebase/userRecord', () => ({readUserRecord: vi.fn(), userRecordRef: vi.fn()}));
 

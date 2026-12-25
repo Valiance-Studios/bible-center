@@ -1,7 +1,6 @@
 import {useState} from 'react';
 import {useNavigate} from 'react-router';
 import {Alert, Button, Group, Modal, Text, TextInput} from '@mantine/core';
-import {deleteOwnAccount} from '@/firebase/account';
 import {useAuthStore} from '@/stores/auth';
 import classes from './DeleteAccountDialog.module.scss';
 
@@ -38,6 +37,8 @@ export function DeleteAccountDialog({opened, onClose}: DeleteAccountDialogProps)
     setHasError(false);
 
     try {
+      const {deleteOwnAccount} = await import('@/firebase/account');
+
       await deleteOwnAccount();
       await signOut();
       close();

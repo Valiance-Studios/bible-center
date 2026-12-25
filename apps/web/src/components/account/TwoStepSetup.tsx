@@ -3,7 +3,7 @@ import type {PendingAuthenticator} from '@/firebase/twoStep';
 import {useState} from 'react';
 import {useNavigate} from 'react-router';
 import {Alert, Button, Group, PasswordInput, TextInput} from '@mantine/core';
-import {auth} from '@/firebase';
+import {auth} from '@/firebase/auth';
 import {confirmItIsYou, finishAuthenticatorSetup, startAuthenticatorSetup, usesPassword} from '@/firebase/twoStep';
 import {useAuthStore} from '@/stores/auth';
 import {authErrorMessage} from '@/stores/authErrors';

@@ -11,7 +11,7 @@ import {
   serverTimestamp,
   where,
 } from 'firebase/firestore';
-import {db} from './index';
+import {db} from './firestore';
 import {fetchFromServer} from './serverQuery';
 import {readUserRecord, stampAfterCooldown} from './userRecord';
 

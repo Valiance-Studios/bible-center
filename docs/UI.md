@@ -47,6 +47,7 @@ Other rules:
 - Toggle between light and dark mode, in the app bar at every width. The system setting applies until the user chooses.
 - Works at phone widths.
 - Pages showing data credit their source: OpenBible, STEP Bible, or the translation.
+- A page that cannot be loaded, or fails while showing, says so below the app bar, with "Try again", which reloads it.
 - The footer links About Bible Center and the privacy policy, at every width.
 - On phones, the menu button opens the phone menu: Search, Read, Topics, Memorize, Boards (once signed in), and the sections of the Bible with their books. Account pages and deleting the account are only in the account menu.
 

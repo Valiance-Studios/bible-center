@@ -3,7 +3,7 @@ import type {PhotoType} from '@bible-center/core';
 import {connectStorageEmulator, deleteObject, getBlob, getStorage, ref, uploadBytes} from 'firebase/storage';
 import {photoPath} from '@bible-center/core';
 import {emulatorHosts, useEmulators} from './config';
-import {firebaseApp} from './index';
+import {firebaseApp} from './app';
 
 // App Check is already running (see ./index), so Storage requests carry its tokens.
 const storage = getStorage(firebaseApp);

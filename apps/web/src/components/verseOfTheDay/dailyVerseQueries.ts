@@ -2,7 +2,6 @@ import type {DailyVerse, DailyVerseList} from '@bible-center/core';
 
 import {automaticDailyVerse} from '@bible-center/core';
 import {useQuery} from '@tanstack/react-query';
-import {getChosenDailyVerse} from '@/firebase/dailyVerses';
 import {fetchStaticJson} from '@/staticData';
 import {saveDailyVerse, savedDailyVerseFor} from './savedDailyVerse';
 
@@ -24,7 +23,7 @@ export const automaticListQuery = {
 export function chosenDailyVerseQuery(date: string) {
   return {
     queryKey: ['dailyVerses', 'chosen', date],
-    queryFn: () => getChosenDailyVerse(date),
+    queryFn: async () => (await import('@/firebase/dailyVerses')).getChosenDailyVerse(date),
   };
 }
 

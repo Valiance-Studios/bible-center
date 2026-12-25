@@ -2,7 +2,7 @@ import {beforeEach, describe, expect, it, vi} from 'vite-plus/test';
 import {getDocs, query} from 'firebase/firestore';
 import {listAnnotationPage, listChapterAnnotations} from '@/firebase/annotations';
 
-vi.mock('@/firebase', () => ({db: {}}));
+vi.mock('@/firebase/firestore', () => ({db: {}}));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
   doc: vi.fn(),

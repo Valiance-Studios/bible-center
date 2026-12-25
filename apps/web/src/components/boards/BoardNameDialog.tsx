@@ -4,7 +4,7 @@ import type {BoardSummary} from '@/firebase/boards';
 import {useState} from 'react';
 import {BOARD_TEXT_LIMITS, isBoardTitle, normalizeBoardTitle, WRITE_LIMITS} from '@bible-center/core';
 import {Alert, Button, Group, Modal, TextInput} from '@mantine/core';
-import {limitOf} from '@/firebase/userRecord';
+import {limitOf} from '@/firebase/writeLimit';
 import classes from './Boards.module.scss';
 
 interface BoardNameDialogProps {

@@ -1,7 +1,7 @@
 import type {DailyVerse} from '@bible-center/core';
 
 import {deleteDoc, doc, getDocFromServer, serverTimestamp, setDoc} from 'firebase/firestore';
-import {db} from './index';
+import {db} from './firestore';
 
 /** Mirrors `dailyVerses/{date}` in `firestore.rules`. */
 function dateRef(date: string) {

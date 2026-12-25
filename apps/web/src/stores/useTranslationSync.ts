@@ -1,8 +1,10 @@
 import {useEffect} from 'react';
 import {TRANSLATIONS} from '@/bible/translations';
-import {loadUserSettings, saveTranslationChoice} from '@/firebase/settings';
 import {useAuthStore} from './auth';
 import {useTranslationStore} from './translation';
+
+/** Loaded on first use, so the page shows without waiting for Firestore. */
+const repository = () => import('@/firebase/settings');
 
 /**
  * Makes a signed-in user's translation follow them between devices: applies their saved choice,
@@ -29,12 +31,15 @@ export function useTranslationSync(): void {
       }
 
       hasChosen = true;
-      saveTranslationChoice(uid, state.translationId).catch((error: unknown) => {
-        console.error('Could not save the translation choice', error);
-      });
+      repository()
+        .then(({saveTranslationChoice}) => saveTranslationChoice(uid, state.translationId))
+        .catch((error: unknown) => {
+          console.error('Could not save the translation choice', error);
+        });
     });
 
-    loadUserSettings(uid)
+    repository()
+      .then(({loadUserSettings}) => loadUserSettings(uid))
       .then((settings) => {
         const saved = settings?.translationId;
 
