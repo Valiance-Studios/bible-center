@@ -164,11 +164,12 @@ service cloud.firestore {
     // so in practice the app never lowers `collectionCount` or `boardCount`.
     function isValidUserRecord(uid, before, after) {
       return after.keys().hasOnly([
-          'translationId', 'createdAt',
+          'translationId', 'isSampleBoardHidden', 'createdAt',
           'annotationCount', 'annotationChange', 'memoryVerseCount', 'memoryVerseChange',
           'collectionCount', 'collectionChange', 'boardCount', 'photoBytes', 'photoChange',
           'lastReportAt', 'lastTopicAt'])
         && (!('translationId' in after) || after.translationId in ['bsb', 'kjv'])
+        && after.get('isSampleBoardHidden', false) is bool
         && ('createdAt' in before
           ? after.get('createdAt', null) == before.createdAt
           : after.get('createdAt', request.time) == request.time)

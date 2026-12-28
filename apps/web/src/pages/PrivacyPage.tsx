@@ -3,7 +3,7 @@ import {SUPPORT_EMAIL} from '@/components/SupportContact';
 import classes from './PrivacyPage.module.scss';
 
 /** When this policy last changed. Change it with any change to the text below. */
-const LAST_UPDATED = 'December 14, 2026';
+const LAST_UPDATED = 'December 28, 2026';
 
 /** The minimum age to create an account, as the register screen says too. */
 export const MINIMUM_AGE = 13;
@@ -35,7 +35,7 @@ export function PrivacyPage() {
         </li>
         <li>
           <strong>Your settings:</strong>
-          {' the translation you read in, so it follows you between devices.'}
+          {' the translation you read in, and whether you hid the sample board, so they follow you between devices.'}
         </li>
         <li>
           <strong>Your part in topics:</strong>

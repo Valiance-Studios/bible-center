@@ -5,17 +5,29 @@ import {userRecordRef as userRef} from './userRecord';
 /** Mirrors `users/{uid}` in `firestore.rules`. */
 export interface UserSettings {
   translationId?: string;
+  /** Whether the user hid the sample board from their Boards page. */
+  isSampleBoardHidden?: boolean;
 }
 
 export async function loadUserSettings(uid: string): Promise<UserSettings | null> {
   const snapshot = await getDoc(userRef(uid));
 
-  return snapshot.exists() ? {translationId: snapshot.get('translationId') as string | undefined} : null;
+  return snapshot.exists()
+    ? {
+        translationId: snapshot.get('translationId') as string | undefined,
+        isSampleBoardHidden: snapshot.get('isSampleBoardHidden') === true,
+      }
+    : null;
 }
 
 /** Merges, so the rest of the user's record, such as `createdAt`, stays. */
 export async function saveTranslationChoice(uid: string, translationId: string): Promise<void> {
   await setDoc(userRef(uid), {translationId}, {merge: true});
+}
+
+/** Hides the sample board from the user's Boards page, or shows it again. */
+export async function saveSampleBoardHidden(uid: string, isSampleBoardHidden: boolean): Promise<void> {
+  await setDoc(userRef(uid), {isSampleBoardHidden}, {merge: true});
 }
 
 /**

@@ -3,31 +3,30 @@ import type {BoardItemKind, CarouselContent} from '@bible-center/core';
 import type {KeyChange} from '@/components/boards/BoardItemView';
 import type {ItemContent, PlacedItem} from '@/firebase/boardItems';
 import type {PreparedPhoto} from '@/components/boards/photoFile';
-import type {SearchResult} from '@/components/boards/itemWords';
 
 import {useState} from 'react';
 import {Link, useParams} from 'react-router';
 import {BOARD_LIMITS} from '@bible-center/core';
 import {ActionIcon, Alert, Button, Drawer, Loader, Menu, UnstyledButton} from '@mantine/core';
-import {useMediaQuery} from '@mantine/hooks';
 import {findTranslation} from '@/bible/translations';
 import {SupportContact} from '@/components/SupportContact';
 import {ThemeToggle} from '@/components/ThemeToggle';
 import {TranslationSelect} from '@/components/TranslationSelect';
 import {BoardCanvas} from '@/components/boards/BoardCanvas';
+import {BackLink, BoardMessage} from '@/components/boards/BoardFrame';
 import {BoardLinkEditor} from '@/components/boards/BoardLinkEditor';
-import {BOARDS_PATH} from '@/components/boards/boardPaths';
 import {BoardSearch} from '@/components/boards/BoardSearch';
 import {CarouselEditor} from '@/components/boards/CarouselEditor';
-import {centerOn, itemSize, PHONE_START_VIEW, placeInView, START_VIEW} from '@/components/boards/canvasView';
+import {placeInView} from '@/components/boards/canvasView';
 import {DeleteItemDialog} from '@/components/boards/DeleteItemDialog';
 import {ItemEditor} from '@/components/boards/ItemEditor';
 
 import {boardTags, childrenIn, ITEM_KIND_NAMES, NEW_ITEM_SIZES, newPhotoSize} from '@/components/boards/itemWords';
 
+import {keyPlacement, topOf} from '@/components/boards/placedItems';
 import {ItemsFullText} from '@/components/boards/SaveFailure';
 import {useBoard} from '@/components/boards/useBoard';
-import {useCanvasView} from '@/components/boards/useCanvasView';
+import {useBoardBrowsing} from '@/components/boards/useBoardBrowsing';
 import {useLinkedBoards} from '@/components/boards/useLinkedBoards';
 import {useAuthStore} from '@/stores/auth';
 import {useTranslationStore} from '@/stores/translation';
@@ -35,9 +34,6 @@ import classes from '@/components/boards/Board.module.scss';
 
 /** The form open over the board: adding an item of a kind, or editing one. */
 type Editor = {kind: BoardItemKind; item?: PlacedItem};
-
-/** Matches `$phone-width` in Board.module.scss. */
-const PHONE_QUERY = '(max-width: 900px)';
 
 /** What can be added, as the Add item menu describes it. */
 const ADDABLE: {kind: BoardItemKind; description: string; icon: ReactNode}[] = [
@@ -115,22 +111,6 @@ function KindIcon({children}: {children: ReactNode}) {
   );
 }
 
-const BackIcon = (
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M15 18l-6-6 6-6" />
-  </svg>
-);
-
 const PlusIcon = (
   <svg
     width="18"
@@ -145,31 +125,6 @@ const PlusIcon = (
     <path d="M12 5v14M5 12h14" />
   </svg>
 );
-
-function BackLink({isPhone = false}: {isPhone?: boolean}) {
-  return (
-    <Link
-      className={isPhone ? classes.phoneBack : classes.back}
-      to={BOARDS_PATH}
-      aria-label={isPhone ? 'Back to boards' : 'Back to all boards'}
-    >
-      {BackIcon}
-      {!isPhone && <span>Boards</span>}
-    </Link>
-  );
-}
-
-/** The page around a board that could not be shown, with a way back to the boards. */
-function BoardMessage({children}: {children: ReactNode}) {
-  return (
-    <div className={classes.page}>
-      <header className={classes.bar}>
-        <BackLink />
-      </header>
-      <main className={classes.message}>{children}</main>
-    </div>
-  );
-}
 
 function KindOptionText({kind, description}: {kind: BoardItemKind; description: string}) {
   return (
@@ -271,20 +226,18 @@ function AddItemSheet({boardTitle, onPick, isFull}: AddItemProps & {boardTitle: 
 function BoardView({boardId}: {boardId: string}) {
   const isBlocked = useAuthStore((state) => state.isBlocked);
   const translation = findTranslation(useTranslationStore((state) => state.translationId));
-  const isPhone = useMediaQuery(PHONE_QUERY, false, {getInitialValueInEffect: false});
   const board = useBoard(boardId);
-  const canvas = useCanvasView(isPhone ? PHONE_START_VIEW : START_VIEW);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const browsing = useBoardBrowsing();
+  const {canvas, isPhone, setSelectedId} = browsing;
   const [editor, setEditor] = useState<Editor | null>(null);
   const [deleting, setDeleting] = useState<PlacedItem | null>(null);
   const [notice, setNotice] = useState('');
-  const [carouselIndexes, setCarouselIndexes] = useState<Record<string, number>>({});
   const {items, slots} = board;
   const linkedBoards = useLinkedBoards(
     board.board?.ownerId ?? '',
     editor?.kind === 'boardLink' || items.some(({kind}) => kind === 'boardLink'),
   );
-  const topZ = items.reduce((highest, {z}) => Math.max(highest, z), 0);
+  const topZ = topOf(items);
 
   if (board.isLoading) {
     return (
@@ -324,15 +277,6 @@ function BoardView({boardId}: {boardId: string}) {
     setNotice('');
   }
 
-  function keyChange(item: PlacedItem, change: KeyChange) {
-    board.moveLocally(item.id, (now) =>
-      'move' in change
-        ? {x: now.x + change.move.dx, y: now.y + change.move.dy}
-        : itemSize(now.w + change.resize.dw, now.h + change.resize.dh),
-    );
-    board.savePlacementSoon(item.id);
-  }
-
   /** Where a new item goes: in the middle of the view, a little apart from the last one added, above the rest. */
   function newPlacement(kind: BoardItemKind, photo?: PreparedPhoto, hasCaption = false) {
     const size = photo ? newPhotoSize(photo, hasCaption) : NEW_ITEM_SIZES[kind];
@@ -358,25 +302,15 @@ function BoardView({boardId}: {boardId: string}) {
     added(await board.add(content, itemTags, newPlacement(content.kind, photo, hasCaption), photo));
   }
 
-  function pick({item, carousel, index}: SearchResult & {index?: number}) {
-    const target = carousel ?? item;
-
-    if (carousel && index !== undefined) {
-      setCarouselIndexes((current) => ({...current, [carousel.id]: index}));
-    }
-
-    if (!('carouselId' in target)) {
-      canvas.setView((view) => centerOn(view, target, canvas.viewportSize()));
-      select(target.id);
-    }
-  }
-
   const editing = isBlocked
     ? undefined
     : {
         onMove: board.moveLocally,
         onMoved: (id: string) => board.savePlacement(id),
-        onKey: keyChange,
+        onKey: (item: PlacedItem, change: KeyChange) => {
+          board.moveLocally(item.id, (now) => keyPlacement(now, change));
+          board.savePlacementSoon(item.id);
+        },
         onEdit: (item: PlacedItem) => setEditor({kind: item.kind, item}),
         onFront: (item: PlacedItem) => {
           board.moveLocally(item.id, {z: topZ + 1});
@@ -385,7 +319,14 @@ function BoardView({boardId}: {boardId: string}) {
         onDelete: (item: PlacedItem) => setDeleting(item),
       };
   const openEditor = (kind: BoardItemKind) => setEditor({kind});
-  const search = <BoardSearch items={items} slots={slots} titles={linkedBoards.titles} onPick={pick} />;
+  const search = (
+    <BoardSearch
+      items={items}
+      slots={slots}
+      titles={linkedBoards.titles}
+      onPick={(result) => select(browsing.jumpTo(result))}
+    />
+  );
   const editingCarousel = editor?.item?.kind === 'carousel' ? editor.item : undefined;
 
   return (
@@ -412,8 +353,8 @@ function BoardView({boardId}: {boardId: string}) {
         boardId={boardId}
         items={items}
         slots={slots}
-        carouselIndexes={carouselIndexes}
-        onCarouselShow={(id, index) => setCarouselIndexes((current) => ({...current, [id]: index}))}
+        carouselIndexes={browsing.carouselIndexes}
+        onCarouselShow={browsing.showInCarousel}
         translation={translation}
         linkedBoards={linkedBoards}
         view={canvas.view}
@@ -421,7 +362,7 @@ function BoardView({boardId}: {boardId: string}) {
         viewportRef={canvas.viewportRef}
         viewportSize={canvas.viewportSize}
         zoomBy={canvas.zoomBy}
-        selectedId={selectedId}
+        selectedId={browsing.selectedId}
         onSelect={select}
         editing={editing}
       >

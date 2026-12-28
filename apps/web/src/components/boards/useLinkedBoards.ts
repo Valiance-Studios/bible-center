@@ -1,21 +1,26 @@
 import type {BoardSummary} from '@/firebase/boards';
 import type {BoardTitles} from './itemWords';
+import type {SampleBoard} from './sample/sampleBoards';
 
 import {useQuery} from '@tanstack/react-query';
 import {boardsQuery} from './useBoards';
 
-/** What a board link opens: the board, or why it cannot be shown yet. */
-export type LinkTarget = {board: BoardSummary} | {problem: 'loading' | 'failed' | 'deleted'};
+/** What a board link opens: the board, a sample board, or why it cannot be shown yet. */
+export type LinkTarget = {board: BoardSummary} | {sample: SampleBoard} | {problem: 'loading' | 'failed' | 'deleted'};
+
+/** What a board's links open, as its cards and its search show them. */
+export interface LinkTargets {
+  titles: BoardTitles;
+  targetOf: (boardId: string) => LinkTarget;
+}
 
 /** The owner's boards, which board links show and their form lists. */
-export interface LinkedBoards {
+export interface LinkedBoards extends LinkTargets {
   /** Every one of the owner's boards, most recently edited first, once read. */
   boards: readonly BoardSummary[];
-  titles: BoardTitles;
   isLoading: boolean;
   isError: boolean;
   reload: () => void;
-  targetOf: (boardId: string) => LinkTarget;
 }
 
 const NO_BOARDS: BoardSummary[] = [];

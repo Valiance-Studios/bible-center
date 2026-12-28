@@ -174,10 +174,16 @@ $wide-width: 1100px;
   flex-direction: column;
   align-items: flex-start;
   gap: 16px;
-  max-width: 560px;
+  justify-content: center;
+  grid-column: span 2;
   padding: 32px;
   border: 1px dashed var(--bc-muted);
   border-radius: 8px;
+
+  @media (max-width: 760px) {
+    grid-column: auto;
+    padding: 24px;
+  }
 
   h2 {
     margin: 0;
@@ -188,10 +194,39 @@ $wide-width: 1100px;
 
   p {
     margin: 0;
+    max-width: 35em;
     color: var(--bc-muted);
     font-size: 16px;
     line-height: 1.55;
   }
+}
+
+// The sample board
+
+.sampleTag {
+  display: inline-block;
+  margin-right: 2px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: var(--bc-panel);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.showSample {
+  height: 44px;
+  margin: 20px 0 0 -12px;
+  padding: 0 12px;
+  color: var(--bc-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.orSample {
+  margin: 32px 0 16px;
+  color: var(--bc-muted);
+  font-size: 16px;
 }
 
 .limit {

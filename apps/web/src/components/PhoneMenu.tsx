@@ -4,7 +4,6 @@ import {BIBLE_BOOKS, BIBLE_SECTIONS} from '@bible-center/core';
 import {Drawer} from '@mantine/core';
 import {chapterPath} from '@/bible/paths';
 import {BOARDS_PATH} from '@/components/boards/boardPaths';
-import {useAuthStore} from '@/stores/auth';
 import classes from './PhoneMenu.module.scss';
 
 interface PhoneMenuProps {
@@ -15,7 +14,6 @@ interface PhoneMenuProps {
 /** The left-hand menu on phones, where the thumb index becomes tabs that open to list their books. */
 export function PhoneMenu({opened, onClose}: PhoneMenuProps) {
   const [openSection, setOpenSection] = useState<string | null>(null);
-  const isSignedIn = useAuthStore((state) => state.status === 'allowed');
 
   return (
     <Drawer
@@ -38,11 +36,9 @@ export function PhoneMenu({opened, onClose}: PhoneMenuProps) {
       <Link className={classes.link} to="/memorize" onClick={onClose}>
         Memorize
       </Link>
-      {isSignedIn && (
-        <Link className={classes.link} to={BOARDS_PATH} onClick={onClose}>
-          Boards
-        </Link>
-      )}
+      <Link className={classes.link} to={BOARDS_PATH} onClick={onClose}>
+        Boards
+      </Link>
 
       <h2 className={classes.heading}>Read the Bible</h2>
       <div className={classes.sections}>
