@@ -5,8 +5,9 @@ import {uidOf, updateUserRecord} from '../../../scripts/emulator-admin.ts';
 import {FUNCTION_RESULT_TIMEOUT_MS} from './support/functions';
 import {signInAsNewUser} from './support/auth';
 
+/** The cards of the user's own boards. The sample board's card comes after them. */
 function cards(page: Page) {
-  return page.getByRole('article');
+  return page.getByRole('article').filter({hasNotText: 'Sample'});
 }
 
 /** Names a board in the open New board or Rename dialog and saves it. */
@@ -23,11 +24,11 @@ async function chooseAction(page: Page, board: string, action: string) {
   await page.getByRole('menuitem', {name: action}).click();
 }
 
-test('signed out, Boards offers sign-in and is not in the app bar', async ({page}) => {
-  await page.goto('/boards');
+test('signed out, Boards is in the app bar and offers sign-in', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('banner').getByRole('link', {name: 'Boards'}).click();
 
   await expect(page.getByRole('link', {name: 'Sign in to make boards'})).toBeVisible();
-  await expect(page.getByRole('banner').getByRole('link', {name: 'Boards'})).toHaveCount(0);
 });
 
 test('a board can be created, renamed and deleted', async ({page}) => {
@@ -91,8 +92,8 @@ test('at 100 boards, a new one is refused and the dialog says why', async ({page
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}});
 
-  test('Boards is in the phone menu once signed in', async ({page}) => {
-    await signInAsNewUser(page);
+  test('Boards is in the phone menu, signed in or not', async ({page}) => {
+    await page.goto('/');
     await page.getByRole('button', {name: 'Open menu'}).click();
     await page.getByRole('dialog', {name: 'Bible Center'}).getByRole('link', {name: 'Boards'}).click();
 

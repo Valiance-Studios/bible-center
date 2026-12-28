@@ -10,6 +10,8 @@ import {BoardCard} from '@/components/boards/BoardCard';
 import {BoardNameDialog} from '@/components/boards/BoardNameDialog';
 import {boardPath} from '@/components/boards/boardPaths';
 import {DeleteBoardDialog} from '@/components/boards/DeleteBoardDialog';
+import {SampleBoardCard} from '@/components/boards/sample/SampleBoardCard';
+import {useSampleBoardHidden} from '@/components/boards/sample/useSampleBoardHidden';
 import {useBoards} from '@/components/boards/useBoards';
 import {SupportContact} from '@/components/SupportContact';
 import {useAuthStore} from '@/stores/auth';
@@ -53,10 +55,11 @@ function Heading({action}: {action?: ReactNode}) {
   );
 }
 
-/** The signed-in user's boards, to open, create, rename and delete. */
+/** The signed-in user's boards, to open, create, rename and delete, then the sample board unless they hid it. */
 function BoardList({uid}: {uid: string}) {
   const isBlocked = useAuthStore((state) => state.isBlocked);
   const boards = useBoards(uid);
+  const sample = useSampleBoardHidden(uid);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [now] = useState(() => new Date());
@@ -65,6 +68,18 @@ function BoardList({uid}: {uid: string}) {
   function open(next: Dialog) {
     setNotice(null);
     setDialog(next);
+  }
+
+  async function setSampleHidden(isHidden: boolean) {
+    setNotice(isHidden ? {text: 'The sample board is hidden. You can show it again below your boards.'} : null);
+
+    try {
+      await sample.setHidden(isHidden);
+    } catch {
+      setNotice({
+        text: `The sample board could not be ${isHidden ? 'hidden' : 'shown'}. Check your connection and try again.`,
+      });
+    }
   }
 
   if (boards.isLoading) {
@@ -116,33 +131,39 @@ function BoardList({uid}: {uid: string}) {
         </p>
       )}
 
-      {hasBoards && (
-        <div className={classes.grid}>
-          {boards.boards.map((board) => (
-            <BoardCard
-              key={board.id}
-              board={board}
-              now={now}
-              onRename={isBlocked ? undefined : () => open({mode: 'rename', board})}
-              onDelete={isBlocked ? undefined : () => open({mode: 'delete', board})}
-            />
-          ))}
-        </div>
-      )}
+      <div className={classes.grid}>
+        {boards.boards.map((board) => (
+          <BoardCard
+            key={board.id}
+            board={board}
+            now={now}
+            onRename={isBlocked ? undefined : () => open({mode: 'rename', board})}
+            onDelete={isBlocked ? undefined : () => open({mode: 'delete', board})}
+          />
+        ))}
+        {!hasBoards && (
+          <div className={classes.empty}>
+            <h2>No boards yet</h2>
+            <p>
+              A board holds photos, videos, text, verses and carousels, arranged however you like. Tag what you add, and
+              search finds it again.
+            </p>
+            {!isBlocked && (
+              <Button size="md" onClick={() => open({mode: 'create'})}>
+                Start a board
+              </Button>
+            )}
+          </div>
+        )}
+        {sample.isHidden === false && (
+          <SampleBoardCard onHide={isBlocked ? undefined : () => void setSampleHidden(true)} />
+        )}
+      </div>
 
-      {!hasBoards && (
-        <div className={classes.empty}>
-          <h2>No boards yet</h2>
-          <p>
-            A board holds photos, videos, text, verses and carousels, arranged however you like. Tag what you add, and
-            search finds it again.
-          </p>
-          {!isBlocked && (
-            <Button size="md" onClick={() => open({mode: 'create'})}>
-              Start a board
-            </Button>
-          )}
-        </div>
+      {sample.isHidden && !isBlocked && (
+        <Button variant="subtle" className={classes.showSample} onClick={() => void setSampleHidden(false)}>
+          Show the sample board
+        </Button>
       )}
 
       {dialog?.mode === 'create' && (
@@ -183,7 +204,19 @@ function BoardList({uid}: {uid: string}) {
   );
 }
 
-/** A signed-in user's boards: pages of photos, videos, notes and verses, arranged freely. */
+/** The sample board on its own, for someone with no boards to list beside it. */
+function SampleGrid() {
+  return (
+    <div className={classes.grid}>
+      <SampleBoardCard />
+    </div>
+  );
+}
+
+/**
+ * A signed-in user's boards: pages of photos, videos, notes and verses, arranged freely. Everyone else gets the sample
+ * board to look around.
+ */
 export function BoardsPage() {
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
@@ -196,9 +229,13 @@ export function BoardsPage() {
       {status === 'loading' && <Loader className={classes.loader} aria-label="Loading" />}
 
       {status === 'signedOut' && (
-        <Button component={Link} to="/sign-in" radius="xl" size="md">
-          Sign in to make boards
-        </Button>
+        <>
+          <Button component={Link} to="/sign-in" radius="xl" size="md">
+            Sign in to make boards
+          </Button>
+          <p className={classes.orSample}>Or look around a sample first. You do not need an account.</p>
+          <SampleGrid />
+        </>
       )}
 
       {status !== 'loading' && status !== 'signedOut' && status !== 'allowed' && (
@@ -207,6 +244,8 @@ export function BoardsPage() {
           <Button component={Link} to="/sign-in" radius="xl" size="md">
             Account status
           </Button>
+          <p className={classes.orSample}>You can still look around a sample.</p>
+          <SampleGrid />
         </>
       )}
 

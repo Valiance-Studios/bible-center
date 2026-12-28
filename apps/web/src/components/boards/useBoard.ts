@@ -1,6 +1,7 @@
 import type {Board, CarouselContent, ItemPlacement} from '@bible-center/core';
 import type {BoardItems, ChildContent, ItemContent, PlacedItem, SlotItem, StoredItem} from '@/firebase/boardItems';
 import type {PreparedPhoto} from './photoFile';
+import type {PlacementChange} from './placedItems';
 
 import {useEffect, useRef, useState} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
@@ -19,6 +20,7 @@ import {
 import {getBoard} from '@/firebase/boards';
 import {deletePhotoFile, uploadPhoto} from '@/firebase/photos';
 import {childrenIn} from './itemWords';
+import {inReadingOrder, withPlacement} from './placedItems';
 import {photoKey} from './usePhotoFile';
 
 const NO_ITEMS: BoardItems = {placed: [], slots: []};
@@ -46,11 +48,6 @@ function itemsKey(boardId: string) {
 
 function photoBytesKey(uid: string) {
   return ['photoBytes', uid] as const;
-}
-
-/** Items top to bottom, then left to right, so Tab reaches them in reading order. */
-function inReadingOrder(items: PlacedItem[]): PlacedItem[] {
-  return [...items].sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
 function photoBytesOf(item: StoredItem | null): number {
@@ -291,13 +288,8 @@ export function useBoard(boardId: string) {
      * Shows an item somewhere else or at another size, without saving it yet. Given a function, works from the item
      * as it is now, since keys pressed quickly come before the board shows the last one.
      */
-    moveLocally: (id: string, placement: Partial<ItemPlacement> | ((item: PlacedItem) => Partial<ItemPlacement>)) => {
-      setItems((current) => ({
-        ...current,
-        placed: current.placed.map((item) =>
-          item.id === id ? {...item, ...(typeof placement === 'function' ? placement(item) : placement)} : item,
-        ),
-      }));
+    moveLocally: (id: string, change: PlacementChange) => {
+      setItems((current) => ({...current, placed: withPlacement(current.placed, id, change)}));
     },
     savePlacement,
     /** Saves an arrow key's move once the keys stop. */

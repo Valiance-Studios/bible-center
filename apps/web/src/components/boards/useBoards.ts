@@ -1,7 +1,9 @@
 import type {BoardSummary} from '@/firebase/boards';
 
 import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {createBoard, deleteBoard, listBoards, renameBoard} from '@/firebase/boards';
+
+/** Loaded on first use, since signed-out visitors open the Boards page too, for the sample board. */
+const repository = () => import('@/firebase/boards');
 
 const NO_BOARDS: BoardSummary[] = [];
 
@@ -9,7 +11,7 @@ const NO_BOARDS: BoardSummary[] = [];
 export function boardsQuery(uid: string) {
   return queryOptions({
     queryKey: ['boards', uid] as const,
-    queryFn: () => listBoards(uid),
+    queryFn: async () => (await repository()).listBoards(uid),
     // Boards change on the board itself, and this browser may not be the only one changing them.
     staleTime: 0,
     // Being offline counts as a failure here (see fetchFromServer), so give a brief one time to pass.
@@ -23,12 +25,15 @@ export function useBoards(uid: string) {
   const options = boardsQuery(uid);
   const {data = NO_BOARDS, isError, isLoading, refetch} = useQuery(options);
   const onSettled = () => queryClient.invalidateQueries({queryKey: options.queryKey});
-  const create = useMutation({mutationFn: (title: string) => createBoard(uid, title), onSettled});
-  const rename = useMutation({
-    mutationFn: ({id, title}: {id: string; title: string}) => renameBoard(id, title),
+  const create = useMutation({
+    mutationFn: async (title: string) => (await repository()).createBoard(uid, title),
     onSettled,
   });
-  const remove = useMutation({mutationFn: deleteBoard, onSettled});
+  const rename = useMutation({
+    mutationFn: async ({id, title}: {id: string; title: string}) => (await repository()).renameBoard(id, title),
+    onSettled,
+  });
+  const remove = useMutation({mutationFn: async (id: string) => (await repository()).deleteBoard(id), onSettled});
 
   return {
     boards: data,

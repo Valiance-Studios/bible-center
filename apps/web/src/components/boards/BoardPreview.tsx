@@ -1,17 +1,10 @@
+import type {PlacedItem} from '@/firebase/boardItems';
 import type {PreviewBlock} from './previewBlocks';
 
 import {useQuery} from '@tanstack/react-query';
-import {listPreviewItems} from '@/firebase/boardItems';
 import {previewBlocks} from './previewBlocks';
 import {tintClass} from './tints';
 import classes from './BoardPreview.module.scss';
-
-interface BoardPreviewProps {
-  boardId: string;
-  itemCount: number;
-  /** Sizes the picture where it is shown, such as a card's top or a small one in a list. */
-  className?: string;
-}
 
 function blockClass(look: PreviewBlock['look']): string {
   switch (look) {
@@ -26,22 +19,17 @@ function blockClass(look: PreviewBlock['look']): string {
   }
 }
 
-/**
- * A small picture of a board: its dotted paper with a few of its items drawn as blocks, read as it is shown. Without
- * them it is blank paper.
- */
-export function BoardPreview({boardId, itemCount, className = ''}: BoardPreviewProps) {
-  const preview = useQuery({
-    queryKey: ['boardPreview', boardId],
-    queryFn: () => listPreviewItems(boardId),
-    enabled: itemCount > 0,
-    staleTime: 0,
-  });
-  const blocks = itemCount > 0 ? previewBlocks(preview.data ?? []) : [];
+interface ItemsPreviewProps {
+  items: readonly PlacedItem[];
+  /** Sizes the picture where it is shown, such as a card's top or a small one in a list. */
+  className?: string;
+}
 
+/** A small picture of a board: its dotted paper with these items drawn as blocks. Without any it is blank paper. */
+export function ItemsPreview({items, className = ''}: ItemsPreviewProps) {
   return (
     <div className={[classes.preview, className].join(' ')} aria-hidden="true">
-      {blocks.map((block) => (
+      {previewBlocks(items).map((block) => (
         <span
           key={block.id}
           className={[classes.block, blockClass(block.look)].join(' ')}
@@ -55,4 +43,25 @@ export function BoardPreview({boardId, itemCount, className = ''}: BoardPreviewP
       ))}
     </div>
   );
+}
+
+const NO_ITEMS: PlacedItem[] = [];
+
+interface BoardPreviewProps {
+  boardId: string;
+  itemCount: number;
+  className?: string;
+}
+
+/** The picture of one of the user's boards, with a few of its items, read as it is shown. */
+export function BoardPreview({boardId, itemCount, className}: BoardPreviewProps) {
+  const preview = useQuery({
+    queryKey: ['boardPreview', boardId],
+    // Loaded on first use, as the sample boards share this module and need no Firebase.
+    queryFn: async () => (await import('@/firebase/boardItems')).listPreviewItems(boardId),
+    enabled: itemCount > 0,
+    staleTime: 0,
+  });
+
+  return <ItemsPreview items={itemCount > 0 ? (preview.data ?? NO_ITEMS) : NO_ITEMS} className={className} />;
 }

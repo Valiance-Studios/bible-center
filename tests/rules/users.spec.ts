@@ -236,6 +236,15 @@ describe('user settings', () => {
     await assertFails(setDoc(settings, {translationId: 'kjv', isAdmin: true}));
   });
 
+  it('lets a user hide the sample board and show it again', async () => {
+    const settings = doc(dbFor(ALICE), 'users', ALICE);
+
+    await assertSucceeds(setDoc(settings, {isSampleBoardHidden: true}, {merge: true}));
+    await assertSucceeds(setDoc(settings, {isSampleBoardHidden: false}, {merge: true}));
+    await assertFails(setDoc(settings, {isSampleBoardHidden: 'yes'}, {merge: true}));
+    await assertFails(setDoc(doc(dbFor(BOB), 'users', ALICE), {isSampleBoardHidden: true}, {merge: true}));
+  });
+
   it("records when the account was first seen, once, as the server's time", async () => {
     const record = doc(dbFor(ALICE), 'users', ALICE);
 

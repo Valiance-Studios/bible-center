@@ -411,6 +411,15 @@ export async function savedPhotoBytes(uid: string): Promise<number> {
   return Number(document.fields.photoBytes?.integerValue ?? 0);
 }
 
+/** Whether a user hid the sample board, as their record keeps it. */
+export async function savedSampleBoardHidden(uid: string): Promise<boolean> {
+  const document = (await request(documentsUrl(`users/${uid}`), {headers: ADMIN_HEADERS}, `read ${uid}`)) as {
+    fields: Record<string, {booleanValue?: boolean}>;
+  };
+
+  return document.fields.isSampleBoardHidden?.booleanValue ?? false;
+}
+
 /** A photo's file in the Storage emulator, or null if there is none. */
 export async function storedPhoto(
   boardId: string,

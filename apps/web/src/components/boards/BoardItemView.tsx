@@ -1,8 +1,8 @@
-import type {KeyboardEvent} from 'react';
+import type {KeyboardEvent, ReactNode} from 'react';
 import type {PhotoContent, VerseContent, VideoContent} from '@bible-center/core';
 import type {TranslationProvider} from '@/bible/translations';
 import type {ChildContent, PlacedItem, SlotItem} from '@/firebase/boardItems';
-import type {LinkedBoards, LinkTarget} from './useLinkedBoards';
+import type {LinkTarget, LinkTargets} from './useLinkedBoards';
 
 import {useState} from 'react';
 import {Link} from 'react-router';
@@ -10,8 +10,8 @@ import {referenceOf} from '@bible-center/core';
 import {Loader, UnstyledButton} from '@mantine/core';
 import {referencePath} from '@/bible/paths';
 import {useSpanText} from '@/bible/useSpanText';
-import {boardPath} from './boardPaths';
-import {BoardPreview} from './BoardPreview';
+import {boardPath, sampleBoardPath} from './boardPaths';
+import {BoardPreview, ItemsPreview} from './BoardPreview';
 import {editedOn, itemCount} from './boardWords';
 import {KEY_STEP} from './canvasView';
 import {ITEM_KIND_NAMES, itemLabel, itemSummary, verseItemReference} from './itemWords';
@@ -39,8 +39,8 @@ interface BoardItemViewProps {
   /** For a carousel: its items, and which it shows. */
   carousel?: CarouselShown;
   translation: TranslationProvider;
-  /** The owner's boards, for a board link's card. */
-  linkedBoards: LinkedBoards;
+  /** What the board's links open, for a board link's card. */
+  linkedBoards: LinkTargets;
   isSelected: boolean;
   /** The board's zoom, so the tools above a selected item stay the same size on screen. */
   zoom: number;
@@ -49,9 +49,10 @@ interface BoardItemViewProps {
     onSelect: () => void;
     onDeselect: () => void;
     onKey: (change: KeyChange) => void;
-    onEdit: () => void;
     onFront: () => void;
-    onDelete: () => void;
+    /** Leave out both on a sample board, whose items stay what they are. */
+    onEdit?: () => void;
+    onDelete?: () => void;
   };
 }
 
@@ -252,11 +253,44 @@ function GoIcon({size}: {size: number}) {
   );
 }
 
-const LINK_PROBLEMS: Record<Exclude<LinkTarget, {board: unknown}>['problem'], string> = {
+const LINK_PROBLEMS: Record<Extract<LinkTarget, {problem: unknown}>['problem'], string> = {
   loading: '',
   failed: 'The linked board could not be loaded. Check your connection and try again.',
   deleted: 'The board this linked to was deleted. Choose another with Edit, or delete this link.',
 };
+
+/** The page a link opens, or null while its board cannot be shown. */
+function targetPath(target: LinkTarget): string | null {
+  if ('sample' in target) {
+    return sampleBoardPath(target.sample.id);
+  }
+
+  return 'board' in target ? boardPath(target.board.id) : null;
+}
+
+/** A linked board's card: its picture, its title, which opens it, and a line about it. */
+function LinkCard({title, to, preview, meta}: {title: string; to: string; preview: ReactNode; meta: string}) {
+  return (
+    <>
+      {preview}
+      <div className={classes.linkBody}>
+        <div className={classes.linkText}>
+          <span className={classes.linkKind}>
+            {BoardIcon}
+            Board
+          </span>
+          <Link className={classes.linkTitle} to={to}>
+            {title}
+          </Link>
+          <p className={classes.linkMeta}>{meta}</p>
+        </div>
+        <span className={classes.linkGo}>
+          <GoIcon size={20} />
+        </span>
+      </div>
+    </>
+  );
+}
 
 /** A board link: the linked board's picture, its title, which opens it, and its item count and last edit. */
 function BoardLinkBody({target}: {target: LinkTarget}) {
@@ -278,29 +312,28 @@ function BoardLinkBody({target}: {target: LinkTarget}) {
     );
   }
 
+  if ('sample' in target) {
+    const {sample} = target;
+
+    return (
+      <LinkCard
+        title={sample.title}
+        to={sampleBoardPath(sample.id)}
+        preview={<ItemsPreview items={sample.items.placed} className={classes.linkPreview} />}
+        meta={`${itemCount(sample.itemCount)} · Sample`}
+      />
+    );
+  }
+
   const {board} = target;
 
   return (
-    <>
-      <BoardPreview boardId={board.id} itemCount={board.itemCount} className={classes.linkPreview} />
-      <div className={classes.linkBody}>
-        <div className={classes.linkText}>
-          <span className={classes.linkKind}>
-            {BoardIcon}
-            Board
-          </span>
-          <Link className={classes.linkTitle} to={boardPath(board.id)}>
-            {board.title}
-          </Link>
-          <p className={classes.linkMeta}>
-            {itemCount(board.itemCount)} · edited {editedOn(board.updatedAt, now)}
-          </p>
-        </div>
-        <span className={classes.linkGo}>
-          <GoIcon size={20} />
-        </span>
-      </div>
-    </>
+    <LinkCard
+      title={board.title}
+      to={boardPath(board.id)}
+      preview={<BoardPreview boardId={board.id} itemCount={board.itemCount} className={classes.linkPreview} />}
+      meta={`${itemCount(board.itemCount)} · edited ${editedOn(board.updatedAt, now)}`}
+    />
   );
 }
 
@@ -396,6 +429,7 @@ export function BoardItemView({
   const label = isGone ? 'Board link to a deleted board' : itemLabel(item, linkedBoards.titles);
   const tint = item.kind === 'text' ? tintClass(item.color) : isGone ? classes.goneLink : '';
   const isLink = target !== null;
+  const linkPath = target && targetPath(target);
   const counterZoom = {transform: `scale(${(1 / zoom).toFixed(3)})`};
 
   function keyChange(event: KeyboardEvent, resizeOnly: boolean) {
@@ -416,9 +450,9 @@ export function BoardItemView({
       }
 
       actions?.onDeselect();
-    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+    } else if (actions?.onDelete && (event.key === 'Delete' || event.key === 'Backspace')) {
       event.preventDefault();
-      actions?.onDelete();
+      actions.onDelete();
     }
   }
 
@@ -466,22 +500,26 @@ export function BoardItemView({
             aria-label={`Actions for ${label}`}
             style={counterZoom}
           >
-            {target && 'board' in target && (
-              <Link className={classes.mainTool} to={boardPath(target.board.id)}>
+            {linkPath && (
+              <Link className={classes.mainTool} to={linkPath}>
                 <GoIcon size={16} />
                 Open board
               </Link>
             )}
-            <UnstyledButton className={classes.tool} onClick={actions.onEdit}>
-              {PencilIcon}
-              <ToolText long="Edit and tag" short={isLink ? 'Edit' : undefined} />
-            </UnstyledButton>
+            {actions.onEdit && (
+              <UnstyledButton className={classes.tool} onClick={actions.onEdit}>
+                {PencilIcon}
+                <ToolText long="Edit and tag" short={isLink ? 'Edit' : undefined} />
+              </UnstyledButton>
+            )}
             <UnstyledButton className={classes.tool} onClick={actions.onFront}>
               <ToolText long="Bring to front" short={isLink ? 'Front' : undefined} />
             </UnstyledButton>
-            <UnstyledButton className={classes.dangerTool} onClick={actions.onDelete}>
-              Delete
-            </UnstyledButton>
+            {actions.onDelete && (
+              <UnstyledButton className={classes.dangerTool} onClick={actions.onDelete}>
+                Delete
+              </UnstyledButton>
+            )}
           </div>
           <UnstyledButton
             className={classes.resize}

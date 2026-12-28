@@ -3,7 +3,6 @@ import type {BoardSummary} from '@/firebase/boards';
 import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {Alert, Button, Group, Modal, Text} from '@mantine/core';
-import {countPhotos} from '@/firebase/boards';
 import {whatDeletingTakes} from './boardWords';
 
 interface DeleteBoardDialogProps {
@@ -20,7 +19,7 @@ export function DeleteBoardDialog({board, onConfirm, onClose}: DeleteBoardDialog
   // An empty board has no photos to count. If counting fails, the question still names the items.
   const photos = useQuery({
     queryKey: ['boardPhotos', board.id],
-    queryFn: () => countPhotos(board.id),
+    queryFn: async () => (await import('@/firebase/boards')).countPhotos(board.id),
     enabled: board.itemCount > 0,
     staleTime: 0,
   });

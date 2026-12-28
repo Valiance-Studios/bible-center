@@ -15,12 +15,13 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Highlight colors and bookmark collections | Released (#46, #48), with their data migrated in both projects |
 | Simpler collection controls on My verses | Released (#51) |
 | Boards | Released: the data, rules, `deleteBoard`, the Boards page, and the board with photos, videos, text, verses and carousels, its limits and its phone layout (#53, #54, #56), and board links (#58). See [Boards](#boards) |
+| Sample board for everyone, signed in or not | Built; released when its pull request merges. See [Sample Boards](#sample-boards) |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
 
 ### Current State
 
-Last updated December 25, 2026.
+Last updated December 28, 2026.
 
 - **Repository:** [Valiance-Studios/bible-center](https://github.com/Valiance-Studios/bible-center) is public. Everything in V1 is merged. Check what has merged before starting new work.
 - **Hosted projects:** staging is `vs-bible-center-dev`, at [vs-bible-center-dev.web.app](https://vs-bible-center-dev.web.app). Production is `vs-bible-center-prod`, at [vs-bible-center.web.app](https://vs-bible-center.web.app), released automatically when a pull request merges to `main`. Branches are tried on staging by hand first; see [DEPLOYMENT.md](docs/DEPLOYMENT.md), which also covers the API key's restrictions and moving the debug token aside before deploying Hosting by hand.
@@ -114,6 +115,12 @@ To do when reached:
 | `BoardLink.dc.html` | board links on a board: a selected one with Open board, another, and one whose board was deleted, with Board link in Add item |
 | `BoardLinkEditor.dc.html` | the board link form: adding, editing, and with no other boards (its Tweaks) |
 | `PhoneBoardLink.dc.html` | a selected board link on a phone, with its shorter tools, and the add sheet (its Tweaks) |
+| `BoardsSample.dc.html` | the sample board after your own on the Boards page, with Hide in its menu |
+| `BoardsSampleNew.dc.html`, `PhoneBoardsSample.dc.html` | the Boards page for a new account, with the sample beside "No boards yet" |
+| `BoardsSampleHidden.dc.html` | the sample hidden, with the way to show it again |
+| `BoardsSignedOut.dc.html` | the Boards page signed out |
+| `SampleBoard.dc.html`, `PhoneSampleBoard.dc.html` | the sample board to try, with nothing saved |
+| `SampleBoardDavid.dc.html` | the second sample board, which the first one's board link opens |
 
 The canvas is the source of truth for the design. To work from it in a new session, read `project/canvas.json` and any `project/<artboard>` from that URL with the Artifact tool. The design language is in [UI.md](docs/UI.md#design-language).
 
@@ -192,7 +199,7 @@ flowchart TD
   page -- "file missing, as after a release" --> error["PageError<br/>reloads the tab once, then offers Try again"]
 ```
 
-- **Keeping it that way:** code that a signed-out page or the layout uses imports the modules in `apps/web/src/firebase/` that need Firebase with `import()`, inside the query or save. A plain `import` there would put Firebase back in every visit. `writeLimit.ts` and `memoryKey.ts` hold what those pages need without it. Pages only for signed-in people, such as boards, can import them plainly. `apps/web/e2e/loading.spec.ts` checks that reading a chapter signed out does not load Firestore.
+- **Keeping it that way:** code that a signed-out page or the layout uses imports the modules in `apps/web/src/firebase/` that need Firebase with `import()`, inside the query or save. A plain `import` there would put Firebase back in every visit. `writeLimit.ts` and `memoryKey.ts` hold what those pages need without it. Pages only for signed-in people, such as `BoardPage`, can import them plainly. `apps/web/e2e/loading.spec.ts` checks that reading a chapter signed out does not load Firestore, and `sampleBoard.spec.ts` that the Boards page and a [sample board](#sample-boards) do not either.
 - **After a release,** the previous release's files are gone, so a tab left open cannot load a page it has not opened yet. `PageError` reloads the tab, once until a page loads, so it cannot reload forever.
 - **If Firebase Auth cannot load,** reading still works, and the status is `accessCheckFailed`, so the sign-in page offers to check again.
 
@@ -299,6 +306,7 @@ erDiagram
   COLLECTION ||--o{ ANNOTATION : "bookmarks, by collectionId"
   USER_RECORD {
     string translationId "optional"
+    boolean isSampleBoardHidden "optional"
     timestamp createdAt "first sign-in, set once by the server"
     int annotationCount "see Write Limits"
     string annotationChange "the last one deleted"
@@ -594,12 +602,12 @@ Estimated cost at the time of the decision is about $0.03 per new topic ($4 / $2
 
 Settled with the owner on December 21, 2026; the approved mockups under "Boards" on the canvas show it, except that on a phone search keeps its own row, with the plus that adds an item beside it, rather than opening from an icon (the owner's change, the same day).
 
-- **Pages:** `/boards` (`BoardsPage`), linked as Boards from the app bar and phone menu for signed-in users, lists a user's boards, most recently edited first, as cards with a preview, item count and last edit, to open, create, rename or delete (after a confirmation that counts the items and photos going with it). Each card's preview draws up to 20 of its board's items (`listPreviewItems`, leaving out those in carousels), read when the card is shown, rather than a summary kept on the board, which every edit would have to write and the rules check. A board (`/boards/:boardId`, `BoardPage`) fills the window under its own bar, in place of the app's: Back to boards, the title, search, the translation for its verses, the theme, and Add item.
+- **Pages:** `/boards` (`BoardsPage`), linked as Boards from the app bar and phone menu for everyone, lists a user's boards, most recently edited first, as cards with a preview, item count and last edit, to open, create, rename or delete (after a confirmation that counts the items and photos going with it). Each card's preview draws up to 20 of its board's items (`listPreviewItems`, leaving out those in carousels), read when the card is shown, rather than a summary kept on the board, which every edit would have to write and the rules check. A board (`/boards/:boardId`, `BoardPage`) fills the window under its own bar, in place of the app's: Back to boards, the title, search, the translation for its verses, the theme, and Add item. After the user's boards, and for anyone signed out, comes the [sample board](#sample-boards).
 - **The canvas:** drag empty space to pan, and zoom with the buttons, Ctrl or ⌘ and the scroll wheel, or pinching. Items are moved and resized freely and may overlap, with Bring to front. New items appear in the middle of the view. There is no grid snapping, rotation, arrows between items or minimap. Keyboards reach each item by Tab, move it with the arrow keys and resize it with Shift and the arrow keys. Phones can edit too.
 - **Items:** photos (JPEG, PNG or WebP, with required alt text and an optional caption), videos from YouTube (through `youtube-nocookie.com`), Vimeo or Facebook (with no player loaded until Play is pressed; a YouTube video shows its still image from `i.ytimg.com` before then, through `VideoStill`), plain text in one of the five highlight colors, verses (one verse or a range in one chapter, readable on the board, stored as a reference and shown in the board's selected translation, so no Bible text is stored), carousels, and board links. A carousel has a title and one or more photos, videos, text or verses, without carousels or board links inside carousels. A board link opens another of the owner's boards, showing its picture, title, item count and last edit; settled with the owner on December 21, 2026 (issue #57). A video keeps only its provider and its id there, which the rules check against `VIDEO_ID_PATTERNS`, so no saved value can point an embed anywhere else.
 - **Tags and search:** each item, including each item in a carousel, can have up to 10 tags, lowercase and without `|` (`normalizeTag`), with suggestions from the tags already on the board. Search covers the current board: tags, text, captions, verse references, carousel titles and the titles of linked boards, including the items in carousels; choosing one in a carousel opens the carousel at it. A photo's description is for people who cannot see it, and is not searched.
 - **Limits:** 100 boards per account, 500 items per board (each item in a carousel counts, as does the carousel), photos up to 10 MB each and 1 GB per account; see [Write Limits](#write-limits).
-- **Sharing** is not built. Only the owner can see or edit a board, so a board link can only open another of the owner's boards.
+- **Sharing** is not built. Only the owner can see or edit a board, apart from the sample boards, which are nobody's, so a board link can only open another of the owner's boards.
 
 ### Board Data
 
@@ -726,6 +734,29 @@ flowchart TD
   known -- "Yes, changed" --> change["Save it: a photo's change in size moved,<br/>then upload a new file (putting the item back if that fails)"]
   known -- "Yes, the same" --> keep["Leave it"]
 ```
+
+### Sample Boards
+
+Settled with the owner on December 28, 2026. Everyone, signed in or not, has a sample board about Psalm 23 on the Boards page, showing every kind of item, with a board link to a second, smaller one about David. They are files in the app (`apps/web/src/components/boards/sample/`), the same for everyone, so no account is given a copy or a pointer, sign-up does nothing about them, and the rules for boards and photos have no exception for them. They do not count toward the 100 boards. Changing one is a change to `sampleBoards.ts`, released like any other.
+
+```mermaid
+flowchart TD
+  content["sampleBoards.ts<br/>two boards and their photos, in the app"] --> card["BoardsPage: SampleBoardCard"]
+  content --> page["SampleBoardPage<br/>/boards/sample/:sampleId"]
+  record[("users/{uid}<br/>isSampleBoardHidden")] -- "useSampleBoardHidden, signed in" --> card
+  card -- "Hide sample board, Show the sample board" --> record
+  card -- "opened" --> page
+  page --> state["useSampleBoard<br/>moves and sizes, in memory only"]
+  state --> canvas["BoardCanvas and BoardSearch<br/>shared with BoardPage"]
+  photos["loadSamplePhoto<br/>the app's own files"] -- "PhotoLoaderContext" --> canvas
+  links["SAMPLE_LINKS<br/>the other sample board"] --> canvas
+```
+
+- **Trying it:** items can be dragged, resized and brought to the front, carousels stepped through, videos played and the board searched, as on any board. There is no adding, editing or deleting. Moves last until the page is left, and "Put everything back" undoes them.
+- **What is shared:** `BoardCanvas`, `BoardItemView` and `BoardSearch` take what a board's links open (`LinkTargets`) and what can be done to its items (`ItemEditing`), and read photos through `PhotoLoaderContext`, which is Cloud Storage unless a page gives another. `useBoardBrowsing` and `placedItems.ts` hold the view and the moving that both pages use.
+- **Hiding it** saves `isSampleBoardHidden` on `users/{uid}`, the only thing kept about it. A blocked account cannot save, so its menu is left out. If the setting cannot be read, the sample shows.
+- **Without an account,** neither the Boards page nor a sample board loads Firestore or Cloud Storage. The YouTube still loads from `i.ytimg.com`, as on any board.
+- **Its content** is the BSB or KJV by reference, notes written for it, and artworks in the public domain from the Cleveland Museum of Art and the Art Institute of Chicago, credited in their captions. `apps/web/tests/sampleBoards.spec.ts` checks that it holds only what a person could make themselves.
 
 ### Deleting a Board
 
@@ -1161,6 +1192,6 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
 | [Bookmark Collections](#bookmark-collections), deleting one | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `firestore.rules` | Built |
-| [Boards](#boards): [data model and adding a photo](#board-data), [saving on the board, reading board links and saving a carousel](#on-the-board), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/firebase/boardItems.ts`, `apps/web/src/firebase/photos.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx`, `apps/web/src/pages/BoardPage.tsx` | Built |
+| [Boards](#boards): [data model and adding a photo](#board-data), [saving on the board, reading board links and saving a carousel](#on-the-board), [sample boards](#sample-boards), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/firebase/boardItems.ts`, `apps/web/src/firebase/photos.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx`, `apps/web/src/pages/BoardPage.tsx`, `apps/web/src/pages/SampleBoardPage.tsx`, `apps/web/src/firebase/settings.ts` | Built |
 | [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `packages/core/src/boards.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
 | [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |

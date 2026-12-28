@@ -4,7 +4,7 @@ import {createBrowserRouter, Navigate, RouterProvider} from 'react-router';
 import {MantineProvider} from '@mantine/core';
 import {MEMORIZE_PRACTICE_PATH} from '@/bible/paths';
 import {AppLayout} from '@/components/AppLayout';
-import {BOARD_PATH, BOARDS_PATH} from '@/components/boards/boardPaths';
+import {BOARD_PATH, BOARDS_PATH, SAMPLE_BOARD_PATH} from '@/components/boards/boardPaths';
 import {ContinueReading} from '@/components/reader/ContinueReading';
 import {HomePage} from '@/pages/HomePage';
 import {lazyPage} from '@/pages/lazyPage';
@@ -34,6 +34,7 @@ const router = createBrowserRouter([
   },
   // A board fills the window under its own bar, in place of the app's.
   lazyPage(BOARD_PATH, async () => (await import('@/pages/BoardPage')).BoardPage),
+  lazyPage(SAMPLE_BOARD_PATH, async () => (await import('@/pages/SampleBoardPage')).SampleBoardPage),
   lazyPage('/sign-in', async () => (await import('@/pages/SignInPage')).SignInPage),
   {path: '*', element: <Navigate to="/" replace />},
 ]);

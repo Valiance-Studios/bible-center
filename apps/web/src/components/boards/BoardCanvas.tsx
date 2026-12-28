@@ -4,7 +4,7 @@ import type {TranslationProvider} from '@/bible/translations';
 import type {PlacedItem, SlotItem} from '@/firebase/boardItems';
 import type {KeyChange} from './BoardItemView';
 import type {CanvasView, Size} from './canvasView';
-import type {LinkedBoards} from './useLinkedBoards';
+import type {LinkTargets} from './useLinkedBoards';
 
 import {useRef, useState} from 'react';
 import {UnstyledButton} from '@mantine/core';
@@ -25,16 +25,17 @@ interface Pinch {
   view: CanvasView;
 }
 
-/** The handles and actions an item has, for an account that can change its board. */
+/** The handles and actions an item has, for someone who can change the board, or try a sample one. */
 export interface ItemEditing {
   /** Shows an item moved or resized, without saving it yet. */
   onMove: (id: string, placement: Partial<ItemPlacement>) => void;
   /** Saves where a dragged item ended up. */
   onMoved: (id: string) => void;
   onKey: (item: PlacedItem, change: KeyChange) => void;
-  onEdit: (item: PlacedItem) => void;
   onFront: (item: PlacedItem) => void;
-  onDelete: (item: PlacedItem) => void;
+  /** Leave out both on a sample board, whose items stay what they are. */
+  onEdit?: (item: PlacedItem) => void;
+  onDelete?: (item: PlacedItem) => void;
 }
 
 interface BoardCanvasProps {
@@ -46,8 +47,8 @@ interface BoardCanvasProps {
   carouselIndexes: Readonly<Record<string, number>>;
   onCarouselShow: (carouselId: string, index: number) => void;
   translation: TranslationProvider;
-  /** The owner's boards, for the cards of board links. */
-  linkedBoards: LinkedBoards;
+  /** What the board's links open, for their cards. */
+  linkedBoards: LinkTargets;
   view: CanvasView;
   setView: Dispatch<SetStateAction<CanvasView>>;
   viewportRef: (element: HTMLElement | null) => void;
@@ -301,9 +302,9 @@ export function BoardCanvas({
                 onSelect: () => onSelect(item.id),
                 onDeselect: () => onSelect(null),
                 onKey: (change) => editing.onKey(item, change),
-                onEdit: () => editing.onEdit(item),
                 onFront: () => editing.onFront(item),
-                onDelete: () => editing.onDelete(item),
+                onEdit: editing.onEdit && (() => editing.onEdit?.(item)),
+                onDelete: editing.onDelete && (() => editing.onDelete?.(item)),
               }
             }
           />
