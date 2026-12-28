@@ -245,6 +245,15 @@ describe('user settings', () => {
     await assertFails(setDoc(doc(dbFor(BOB), 'users', ALICE), {isSampleBoardHidden: true}, {merge: true}));
   });
 
+  it('remembers the last privacy policy change a user has seen, by its date', async () => {
+    const settings = doc(dbFor(ALICE), 'users', ALICE);
+
+    await assertSucceeds(setDoc(settings, {policyChangeSeen: '2026-12-28'}, {merge: true}));
+    await assertFails(setDoc(settings, {policyChangeSeen: 'yes, all of 2026-12-28'}, {merge: true}));
+    await assertFails(setDoc(settings, {policyChangeSeen: 20261228}, {merge: true}));
+    await assertFails(setDoc(doc(dbFor(BOB), 'users', ALICE), {policyChangeSeen: '2026-12-28'}, {merge: true}));
+  });
+
   it("records when the account was first seen, once, as the server's time", async () => {
     const record = doc(dbFor(ALICE), 'users', ALICE);
 

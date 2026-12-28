@@ -420,6 +420,15 @@ export async function savedSampleBoardHidden(uid: string): Promise<boolean> {
   return document.fields.isSampleBoardHidden?.booleanValue ?? false;
 }
 
+/** The last privacy policy change a user has seen the notice of, as their record keeps it. */
+export async function savedPolicyChangeSeen(uid: string): Promise<string | null> {
+  const document = (await request(documentsUrl(`users/${uid}`), {headers: ADMIN_HEADERS}, `read ${uid}`)) as {
+    fields: Record<string, {stringValue?: string}>;
+  };
+
+  return document.fields.policyChangeSeen?.stringValue ?? null;
+}
+
 /** A photo's file in the Storage emulator, or null if there is none. */
 export async function storedPhoto(
   boardId: string,
