@@ -16,6 +16,7 @@ import {editedOn, itemCount} from './boardWords';
 import {KEY_STEP} from './canvasView';
 import {ITEM_KIND_NAMES, itemLabel, itemSummary, verseItemReference} from './itemWords';
 import {BlobImage} from './BlobImage';
+import {PrintIcon} from './print/PrintIcon';
 import {tintClass} from './tints';
 import {usePhotoFile} from './usePhotoFile';
 import {VersePassage} from './VersePassage';
@@ -50,6 +51,8 @@ interface BoardItemViewProps {
     onDeselect: () => void;
     onKey: (change: KeyChange) => void;
     onFront: () => void;
+    /** Leave out for an item that is not printed by itself: a video or a board link. */
+    onPrint?: () => void;
     /** Leave out both on a sample board, whose items stay what they are. */
     onEdit?: () => void;
     onDelete?: () => void;
@@ -496,6 +499,14 @@ export function BoardItemView({
                 <UnstyledButton className={classes.tool} onClick={actions.onFront}>
                   <ToolText long="Bring to front" short="Front" />
                 </UnstyledButton>
+                {actions.onPrint && (
+                  <UnstyledButton className={classes.tool} aria-label={`Print ${label}`} onClick={actions.onPrint}>
+                    <span className={classes.toolIcon}>
+                      <PrintIcon size={16} />
+                    </span>
+                    Print
+                  </UnstyledButton>
+                )}
                 {actions.onDelete && (
                   <UnstyledButton className={classes.dangerTool} onClick={actions.onDelete}>
                     Delete

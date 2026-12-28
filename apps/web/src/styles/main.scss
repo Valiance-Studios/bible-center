@@ -18,6 +18,9 @@
   --bc-highlight-purple: #e3d5f2;
   --bc-panel: #eceff4;
   --bc-ribbon: #a8231c;
+  // A photo and a video in a small picture of a board, as plain blocks: a green and a near-black.
+  --bc-preview-photo: #a9c495;
+  --bc-preview-video: #1b2440;
 }
 
 [data-mantine-color-scheme='dark'] {
@@ -39,6 +42,8 @@
   --bc-highlight-purple: #44295f;
   --bc-panel: #16213f;
   --bc-ribbon: #d9584c;
+  --bc-preview-photo: #4e6a45;
+  --bc-preview-video: #05080f;
 }
 
 a:focus-visible,

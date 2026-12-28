@@ -70,7 +70,7 @@ test.describe('signed out', () => {
     const tools = page.getByRole('toolbar');
 
     // The handle comes first, with no text of its own.
-    await expect(tools.getByRole('button')).toHaveText(['', 'Bring to front'], {useInnerText: true});
+    await expect(tools.getByRole('button')).toHaveText(['', 'Bring to front', 'Print'], {useInnerText: true});
     await verse.getByRole('button', {name: /^Move Verse/}).press('Delete');
     await expect(verse).toBeVisible();
 
@@ -189,6 +189,8 @@ test.describe('on a phone', () => {
     await page.getByRole('button', {name: /^Move Text: Welcome/}).press('ArrowDown');
     await expect(page.getByRole('button', {name: 'Put everything back'})).toBeVisible();
     await expect(page.getByRole('link', {name: 'Sign in'})).toHaveCount(0);
-    await expect(page.getByRole('toolbar').getByRole('button')).toHaveText(['', 'Front'], {useInnerText: true});
+    await expect(page.getByRole('toolbar').getByRole('button')).toHaveText(['', 'Front', 'Print'], {
+      useInnerText: true,
+    });
   });
 });

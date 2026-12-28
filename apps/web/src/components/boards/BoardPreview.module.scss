@@ -1,21 +1,14 @@
 // A board's dotted paper, with a few of its items drawn on it.
-// A photo and a video are drawn as plain blocks in the preview, a green and a near-black.
-:global([data-mantine-color-scheme='light']) .preview {
-  --boards-photo: #a9c495;
-  --boards-video: #1b2440;
-}
-
-:global([data-mantine-color-scheme='dark']) .preview {
-  --boards-photo: #4e6a45;
-  --boards-video: #05080f;
-}
-
 .preview {
   position: relative;
   overflow: hidden;
   background-color: var(--bc-page);
   background-image: radial-gradient(circle, var(--bc-line) 1px, transparent 1.3px);
   background-size: 12px 12px;
+
+  @media print {
+    background-image: none;
+  }
 }
 
 .block {
@@ -44,9 +37,9 @@
 }
 
 .photoBlock {
-  background: var(--boards-photo);
+  background: var(--bc-preview-photo);
 }
 
 .videoBlock {
-  background: var(--boards-video);
+  background: var(--bc-preview-video);
 }

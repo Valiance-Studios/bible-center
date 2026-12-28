@@ -17,7 +17,8 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Boards | Released: the data, rules, `deleteBoard`, the Boards page, and the board with photos, videos, text, verses and carousels, its limits and its phone layout (#53, #54, #56), and board links (#58). See [Boards](#boards) |
 | Sample board for everyone, signed in or not | Released (#67). See [Sample Boards](#sample-boards) |
 | The handle that moves a board's item, above it rather than over it | Released (#68). See [Boards](#boards) |
-| Privacy policy covers boards, videos and backups, with a notice of the change | Built; released when its pull request merges. See [Privacy Policy Changes](#privacy-policy-changes) |
+| Privacy policy covers boards, videos and backups, with a notice of the change | Released (#69). See [Privacy Policy Changes](#privacy-policy-changes) |
+| Printing a board, or one item from it | Built; released when its pull request merges. See [Printing](#printing) |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
 
@@ -125,6 +126,9 @@ To do when reached:
 | `SampleBoard.dc.html`, `PhoneSampleBoard.dc.html` | the sample board to try, with nothing saved |
 | `SampleBoardDavid.dc.html` | the second sample board, which the first one's board link opens |
 | `BoardMove.dc.html`, `BoardMoveSelected.dc.html`, `BoardMovePlaying.dc.html`, `PhoneBoardMove.dc.html` | the handle that moves an item, above it: pointed at, selected, and with a video playing, on a phone too |
+| `BoardPrint.dc.html`, `BoardPrintDialog.dc.html`, `PhoneBoardPrint.dc.html`, `PhoneBoardPrintDialog.dc.html` | Print in a board's bar and on a selected item, and the dialog that asks how to print the board, on a phone too |
+| `PrintDialog.dc.html`, `PrintDialogStates.dc.html` | that dialog alone, for a large board, while photos load, and when one could not be |
+| `PrintSheets.dc.html`, `PrintList.dc.html`, `PrintItems.dc.html` | the pages on paper: a board as a picture, a board as a list, and single items |
 
 The canvas is the source of truth for the design. To work from it in a new session, read `project/canvas.json` and any `project/<artboard>` from that URL with the Artifact tool. The design language is in [UI.md](docs/UI.md#design-language).
 
@@ -758,10 +762,34 @@ flowchart TD
 ```
 
 - **Trying it:** items can be dragged, resized and brought to the front, carousels stepped through, videos played and the board searched, as on any board. There is no adding, editing or deleting. Moves last until the page is left, and "Put everything back" undoes them.
-- **What is shared:** `BoardCanvas`, `BoardItemView` and `BoardSearch` take what a board's links open (`LinkTargets`) and what can be done to its items (`ItemEditing`), and read photos through `PhotoLoaderContext`, which is Cloud Storage unless a page gives another. `useBoardBrowsing` and `placedItems.ts` hold the view and the moving that both pages use.
+- **What is shared:** `BoardCanvas`, `BoardItemView` and `BoardSearch` take what a board's links open (`LinkTargets`) and what can be done to its items (`ItemEditing`), print through the same `useBoardPrint` and `BoardPrint`, and read photos through `PhotoLoaderContext`, which is Cloud Storage unless a page gives another. `useBoardBrowsing` and `placedItems.ts` hold the view and the moving that both pages use.
 - **Hiding it** saves `isSampleBoardHidden` on `users/{uid}`, the only thing kept about it. A blocked account cannot save, so its menu is left out. If the setting cannot be read, the sample shows.
 - **Without an account,** neither the Boards page nor a sample board loads Firestore or Cloud Storage. The YouTube still loads from `i.ytimg.com`, as on any board.
 - **Its content** is the BSB or KJV by reference, notes written for it, and artworks in the public domain from the Cleveland Museum of Art and the Art Institute of Chicago, credited in their captions. `apps/web/tests/sampleBoards.spec.ts` checks that it holds only what a person could make themselves.
+
+### Printing
+
+Settled with the owner on December 28, 2026. A board prints as a picture (every item where it was placed, shrunk to fit one page, turned sideways when that shows it larger) or as a list (every item in full, on as many pages as it takes). A verse, text, photo or carousel also prints by itself, from its tools. Videos and board links have no Print of their own, but show in a printed board: a video by its caption, still and web address, and a board link by its title. It works on the sample boards too, and a blocked account can print its boards. It uses the browser's own print window, so it needs no service, and nothing about it is saved.
+
+```mermaid
+flowchart TD
+  bar["PrintButton, in the board's bar"] --> ask["PrintDialog: as a picture or as a list"]
+  tool["Print, in an item's tools"] --> load
+  ask -- "Print" --> load["loadContents: every photo and chapter to be printed,<br/>from the query cache or read now"]
+  load --> all{"All read?"}
+  all -- No --> failed["PrintDialog: what could not be loaded"]
+  failed -- "Try again" --> load
+  failed -- "Print without it" --> sheet
+  all -- Yes --> sheet["PrintSheet, unseen beside the app:<br/>a picture, a list or one item"]
+  sheet --> drawn["whenDrawn: fonts and pictures are ready"]
+  drawn --> print["window.print"]
+  print -- "The next press or key" --> gone["PrintSheet goes"]
+```
+
+- **The sheet** (`PrintSheet`) is laid out on the page but not visible, so its fonts and pictures load, and its print styles put it on paper in the app's place. It carries the light theme's `data-mantine-color-scheme`, so it prints in light colors in dark mode too. It stays until the next press or key rather than going at `afterprint`, since phones can fire that while their preview is still being drawn from the page.
+- **The picture** draws the same `BoardItemView` as the board, without its tools, so the two look alike. `fitPicture` in `printLayout.ts` fits it into the room that both US Letter and A4 have inside half-inch margins. Below 7-point text the dialog says it will print very small. A carousel shows the item it is open at.
+- **The list** goes in the order the board is laid out in (`inLayoutOrder`): by rows where a clear gap runs across the board, or by columns where one runs down it, and so on within each part. A carousel prints everything in it.
+- **The footer**, the board's title and the translation, repeats on each page as a table's footer does. A browser that does not repeat those shows it once, at the end.
 
 ### Deleting a Board
 
@@ -1217,6 +1245,6 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Privacy Policy Changes](#privacy-policy-changes) | `apps/web/src/components/privacy/`, `apps/web/src/firebase/settings.ts`, `firestore.rules` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
 | [Bookmark Collections](#bookmark-collections), deleting one | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `firestore.rules` | Built |
-| [Boards](#boards): [data model and adding a photo](#board-data), [saving on the board, reading board links and saving a carousel](#on-the-board), [sample boards](#sample-boards), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/firebase/boardItems.ts`, `apps/web/src/firebase/photos.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx`, `apps/web/src/pages/BoardPage.tsx`, `apps/web/src/pages/SampleBoardPage.tsx`, `apps/web/src/firebase/settings.ts` | Built |
+| [Boards](#boards): [data model and adding a photo](#board-data), [saving on the board, reading board links and saving a carousel](#on-the-board), [sample boards](#sample-boards), [printing](#printing), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/firebase/boardItems.ts`, `apps/web/src/firebase/photos.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx`, `apps/web/src/pages/BoardPage.tsx`, `apps/web/src/pages/SampleBoardPage.tsx`, `apps/web/src/firebase/settings.ts` | Built |
 | [Write Limits](#write-limits) | `packages/core/src/limits.ts`, `packages/core/src/boards.ts`, `apps/web/src/firebase/userRecord.ts`, `apps/web/src/firebase/annotations.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/firebase/memoryVerses.ts`, `apps/web/src/firebase/topics.ts`, `firestore.rules` | Built |
 | [Environments and Delivery](#environments-and-delivery) and [Releasing](#releasing) | `package.json`, `apps/web/.env.*`, `firebase.json`, `.firebaserc`, `scripts/environments.ts`, `scripts/build-hosting.ts`, `scripts/check-release.ts`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/deploy.yml`, the Workload Identity pools and branch protection | Built |

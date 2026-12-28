@@ -563,6 +563,10 @@ a.verseReference:hover {
   display: none;
 }
 
+.toolIcon {
+  display: inline-flex;
+}
+
 // Short labels on a phone, and a board link's four tools closer together without icons.
 @media (max-width: $phone-width) {
   .compactTools {
@@ -577,7 +581,8 @@ a.verseReference:hover {
     }
   }
 
-  .toolLong {
+  .toolLong,
+  .toolIcon {
     display: none;
   }
 
@@ -1333,4 +1338,20 @@ a.verseReference:hover {
 
 .formActions {
   margin-top: 4px;
+}
+
+// On paper, as part of a board's picture: what is there to press goes, and text that scrolls is cut off.
+@media print {
+  .play,
+  .carouselFoot,
+  .linkGo,
+  .picture :global(.mantine-Loader-root) {
+    display: none;
+  }
+
+  .note,
+  .verse,
+  .linkProblem {
+    overflow: hidden;
+  }
 }

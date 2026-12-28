@@ -3,6 +3,7 @@ import type {BoardItemKind, CarouselContent} from '@bible-center/core';
 import type {KeyChange} from '@/components/boards/BoardItemView';
 import type {ItemContent, PlacedItem} from '@/firebase/boardItems';
 import type {PreparedPhoto} from '@/components/boards/photoFile';
+import type {PrintedBoard} from '@/components/boards/print/PrintSheet';
 
 import {useState} from 'react';
 import {Link, useParams} from 'react-router';
@@ -24,6 +25,9 @@ import {ItemEditor} from '@/components/boards/ItemEditor';
 import {boardTags, childrenIn, ITEM_KIND_NAMES, NEW_ITEM_SIZES, newPhotoSize} from '@/components/boards/itemWords';
 
 import {keyPlacement, topOf} from '@/components/boards/placedItems';
+import {BoardPrint} from '@/components/boards/print/BoardPrint';
+import {PrintButton} from '@/components/boards/print/PrintButton';
+import {useBoardPrint} from '@/components/boards/print/useBoardPrint';
 import {ItemsFullText} from '@/components/boards/SaveFailure';
 import {useBoard} from '@/components/boards/useBoard';
 import {useBoardBrowsing} from '@/components/boards/useBoardBrowsing';
@@ -229,6 +233,7 @@ function BoardView({boardId}: {boardId: string}) {
   const board = useBoard(boardId);
   const browsing = useBoardBrowsing();
   const {canvas, isPhone, setSelectedId} = browsing;
+  const printing = useBoardPrint();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [deleting, setDeleting] = useState<PlacedItem | null>(null);
   const [notice, setNotice] = useState('');
@@ -271,6 +276,16 @@ function BoardView({boardId}: {boardId: string}) {
   const {title, itemCount} = board.board;
   const isFull = itemCount >= BOARD_LIMITS.items;
   const tags = boardTags(items, slots);
+  const printedBoard: PrintedBoard = {
+    boardId,
+    title,
+    items,
+    slots,
+    carouselIndexes: browsing.carouselIndexes,
+    translation,
+    linkedBoards,
+  };
+  const printButton = <PrintButton isDisabled={items.length === 0} onClick={() => printing.choose()} />;
 
   function select(id: string | null) {
     setSelectedId(id);
@@ -316,6 +331,7 @@ function BoardView({boardId}: {boardId: string}) {
           board.moveLocally(item.id, {z: topZ + 1});
           board.savePlacement(item.id);
         },
+        onPrint: (item: PlacedItem) => printing.printItem(printedBoard, item),
         onDelete: (item: PlacedItem) => setDeleting(item),
       };
   const openEditor = (kind: BoardItemKind) => setEditor({kind});
@@ -339,11 +355,13 @@ function BoardView({boardId}: {boardId: string}) {
         <div className={classes.translation}>
           <TranslationSelect isCompact />
         </div>
+        {!isPhone && printButton}
         <ThemeToggle />
         {!isPhone && !isBlocked && <AddItemMenu label="Add item" onPick={openEditor} isFull={isFull} />}
         {isPhone && (
           <div className={classes.searchRow}>
             {search}
+            {printButton}
             {!isBlocked && <AddItemSheet boardTitle={title} onPick={openEditor} isFull={isFull} />}
           </div>
         )}
@@ -450,6 +468,8 @@ function BoardView({boardId}: {boardId: string}) {
           onClose={() => setEditor(null)}
         />
       )}
+
+      <BoardPrint board={printedBoard} printing={printing} />
 
       {deleting && (
         <DeleteItemDialog

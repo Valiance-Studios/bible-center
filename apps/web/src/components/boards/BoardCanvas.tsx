@@ -33,6 +33,7 @@ export interface ItemEditing {
   onMoved: (id: string) => void;
   onKey: (item: PlacedItem, change: KeyChange) => void;
   onFront: (item: PlacedItem) => void;
+  onPrint: (item: PlacedItem) => void;
   /** Leave out both on a sample board, whose items stay what they are. */
   onEdit?: (item: PlacedItem) => void;
   onDelete?: (item: PlacedItem) => void;
@@ -303,6 +304,7 @@ export function BoardCanvas({
                 onDeselect: () => onSelect(null),
                 onKey: (change) => editing.onKey(item, change),
                 onFront: () => editing.onFront(item),
+                onPrint: item.kind === 'video' || item.kind === 'boardLink' ? undefined : () => editing.onPrint(item),
                 onEdit: editing.onEdit && (() => editing.onEdit?.(item)),
                 onDelete: editing.onDelete && (() => editing.onDelete?.(item)),
               }
