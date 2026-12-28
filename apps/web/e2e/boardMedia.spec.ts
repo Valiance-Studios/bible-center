@@ -179,6 +179,26 @@ test('videos show a still until Play is pressed, and only then load the player',
     'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0',
   );
   await expect.poll(() => fromYouTube.length).toBeGreaterThan(0);
+
+  // While it plays, its handle stays without being pointed at or selected, clear of the player's own controls.
+  await page.mouse.click(5, 400);
+  await expect(page.getByRole('toolbar')).toHaveCount(0);
+  const player = await video.locator('iframe').boundingBox();
+  const handle = await video.getByRole('button', {name: /^Move Video/}).boundingBox();
+
+  if (!player || !handle) {
+    throw new Error('The player and the handle are not on screen.');
+  }
+
+  expect(handle.y + handle.height).toBeLessThanOrEqual(player.y);
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 + 60, handle.y + handle.height / 2 + 40, {steps: 5});
+  await page.mouse.up();
+  await expect
+    .poll(async () => Math.round((await video.locator('iframe').boundingBox())?.x ?? 0))
+    .toBe(Math.round(player.x + 60));
+  await expect(video.locator('iframe')).toBeVisible();
 });
 
 test('carousels hold several items, step through them both ways, and open at what search finds', async ({page}) => {

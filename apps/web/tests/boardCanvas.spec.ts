@@ -42,6 +42,9 @@ describe('the board view', () => {
     // 2,400 wide into 936 of the viewport's 1,000.
     expect(spread?.zoom).toBeCloseTo(0.39);
     expect(spread?.pan.x).toBeCloseTo((1000 - 2400 * 0.39) / 2 + 500 * 0.39);
+
+    // One tall item leaves room above it for its handle, which is 64 pixels at any zoom.
+    expect(fitView([{x: 0, y: 0, w: 100, h: 2000}], VIEWPORT)?.pan.y).toBeCloseTo(68);
   });
 
   it('places a new item in the middle of the view, nudged', () => {

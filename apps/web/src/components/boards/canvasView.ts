@@ -24,11 +24,11 @@ export const MIN_ITEM_SIZE: Size = {w: 180, h: 120};
 /** How far the arrow keys move or resize an item, in board pixels. */
 export const KEY_STEP = 16;
 
-/** Where the board starts: its origin a little in from the top left, at full size. */
-export const START_VIEW: CanvasView = {pan: {x: 70, y: 36}, zoom: 1};
+/** Where the board starts: its origin a little in from the top left, with room above for handles, at full size. */
+export const START_VIEW: CanvasView = {pan: {x: 70, y: 76}, zoom: 1};
 
 /** On a phone, zoomed out, so more of the board fits on its narrow screen. */
-export const PHONE_START_VIEW: CanvasView = {pan: {x: -4, y: 24}, zoom: 0.6};
+export const PHONE_START_VIEW: CanvasView = {pan: {x: -4, y: 68}, zoom: 0.6};
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -53,7 +53,7 @@ export function centerOn(view: CanvasView, box: Box, viewport: Size): CanvasView
   };
 }
 
-/** The view that shows every box, with a margin, or null when there are none. */
+/** The view that shows every box, with a margin that has room for the handles above, or null when there are none. */
 export function fitView(boxes: readonly Box[], viewport: Size): CanvasView | null {
   if (boxes.length === 0) {
     return null;
@@ -63,7 +63,7 @@ export function fitView(boxes: readonly Box[], viewport: Size): CanvasView | nul
   const top = Math.min(...boxes.map(({y}) => y));
   const width = Math.max(...boxes.map(({x, w}) => x + w)) - left;
   const height = Math.max(...boxes.map(({y, h}) => y + h)) - top;
-  const zoom = clamp(Math.min((viewport.w - 64) / width, (viewport.h - 120) / height), ZOOM_LIMITS.min, 1.5);
+  const zoom = clamp(Math.min((viewport.w - 64) / width, (viewport.h - 136) / height), ZOOM_LIMITS.min, 1.5);
 
   return {
     zoom,

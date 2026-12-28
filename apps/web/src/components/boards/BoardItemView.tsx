@@ -337,12 +337,8 @@ function BoardLinkBody({target}: {target: LinkTarget}) {
   );
 }
 
-/** A tool's label, shortened on a phone where a board link's four tools need the room. */
-function ToolText({long, short}: {long: string; short?: string}) {
-  if (!short) {
-    return long;
-  }
-
+/** A tool's label, shortened on a phone so the tools fit beside the handle. */
+function ToolText({long, short}: {long: string; short: string}) {
   return (
     <>
       <span className={classes.toolLong}>{long}</span>
@@ -413,7 +409,10 @@ function CarouselBody({
   );
 }
 
-/** One item on the board. Selecting it shows its tools and the handle that resizes it. */
+/**
+ * One item on the board, with the handle that moves it just above, clear of what the item shows. Selecting it adds
+ * its tools beside that handle, and the handle that resizes it at its corner.
+ */
 export function BoardItemView({
   boardId,
   item,
@@ -458,79 +457,85 @@ export function BoardItemView({
 
   return (
     <article
-      className={[classes.item, tint, isSelected ? classes.selected : ''].join(' ')}
+      className={[classes.item, isSelected ? classes.selected : ''].join(' ')}
       data-item={item.id}
       aria-label={label}
-      style={{left: item.x, top: item.y, width: item.w, height: item.h, zIndex: item.z}}
+      style={{left: item.x, top: item.y, width: item.w, height: item.h}}
     >
       {actions && (
-        <UnstyledButton
-          className={classes.grip}
-          data-grip
-          aria-label={`Move ${label}. Arrow keys move it, Shift and arrow keys resize it.`}
-          onFocus={actions.onSelect}
-          onKeyDown={(event) => keyChange(event, false)}
-        >
-          {GripIcon}
-        </UnstyledButton>
+        <div className={classes.above} style={counterZoom}>
+          <div
+            className={[classes.tools, isLink ? classes.compactTools : ''].join(' ')}
+            role={isSelected ? 'toolbar' : undefined}
+            aria-label={isSelected ? `Actions for ${label}` : undefined}
+          >
+            <UnstyledButton
+              className={classes.grip}
+              data-grip
+              title="Drag to move"
+              aria-label={`Move ${label}. Arrow keys move it, Shift and arrow keys resize it.`}
+              onFocus={actions.onSelect}
+              onKeyDown={(event) => keyChange(event, false)}
+            >
+              {GripIcon}
+            </UnstyledButton>
+            {isSelected && (
+              <>
+                {linkPath && (
+                  <Link className={classes.mainTool} to={linkPath}>
+                    <GoIcon size={16} />
+                    <ToolText long="Open board" short="Open" />
+                  </Link>
+                )}
+                {actions.onEdit && (
+                  <UnstyledButton className={classes.tool} onClick={actions.onEdit}>
+                    {PencilIcon}
+                    <ToolText long="Edit and tag" short="Edit" />
+                  </UnstyledButton>
+                )}
+                <UnstyledButton className={classes.tool} onClick={actions.onFront}>
+                  <ToolText long="Bring to front" short="Front" />
+                </UnstyledButton>
+                {actions.onDelete && (
+                  <UnstyledButton className={classes.dangerTool} onClick={actions.onDelete}>
+                    Delete
+                  </UnstyledButton>
+                )}
+              </>
+            )}
+          </div>
+        </div>
       )}
 
-      <div className={classes.clip}>
-        {target ? (
-          <BoardLinkBody target={target} />
-        ) : item.kind === 'carousel' ? (
-          <CarouselBody
-            boardId={boardId}
-            title={item.title}
-            carousel={carousel ?? {items: [], index: 0, onShow: () => undefined}}
-            translation={translation}
-          />
-        ) : (
-          item.kind !== 'boardLink' && (
-            <ItemBody boardId={boardId} itemId={item.id} content={item} translation={translation} />
-          )
-        )}
+      <div className={[classes.frame, tint].join(' ')} style={{zIndex: item.z}}>
+        <div className={classes.clip}>
+          {target ? (
+            <BoardLinkBody target={target} />
+          ) : item.kind === 'carousel' ? (
+            <CarouselBody
+              boardId={boardId}
+              title={item.title}
+              carousel={carousel ?? {items: [], index: 0, onShow: () => undefined}}
+              translation={translation}
+            />
+          ) : (
+            item.kind !== 'boardLink' && (
+              <ItemBody boardId={boardId} itemId={item.id} content={item} translation={translation} />
+            )
+          )}
+        </div>
       </div>
 
       {actions && isSelected && (
-        <>
-          <div
-            className={[classes.tools, isLink ? classes.compactTools : ''].join(' ')}
-            role="toolbar"
-            aria-label={`Actions for ${label}`}
-            style={counterZoom}
-          >
-            {linkPath && (
-              <Link className={classes.mainTool} to={linkPath}>
-                <GoIcon size={16} />
-                Open board
-              </Link>
-            )}
-            {actions.onEdit && (
-              <UnstyledButton className={classes.tool} onClick={actions.onEdit}>
-                {PencilIcon}
-                <ToolText long="Edit and tag" short={isLink ? 'Edit' : undefined} />
-              </UnstyledButton>
-            )}
-            <UnstyledButton className={classes.tool} onClick={actions.onFront}>
-              <ToolText long="Bring to front" short={isLink ? 'Front' : undefined} />
-            </UnstyledButton>
-            {actions.onDelete && (
-              <UnstyledButton className={classes.dangerTool} onClick={actions.onDelete}>
-                Delete
-              </UnstyledButton>
-            )}
-          </div>
-          <UnstyledButton
-            className={classes.resize}
-            data-resize
-            aria-label={`Resize ${label}`}
-            style={counterZoom}
-            onKeyDown={(event) => keyChange(event, true)}
-          >
-            <span />
-          </UnstyledButton>
-        </>
+        <UnstyledButton
+          className={classes.resize}
+          data-resize
+          aria-label={`Resize ${label}`}
+          style={counterZoom}
+          onKeyDown={(event) => keyChange(event, true)}
+        >
+          <span />
+        </UnstyledButton>
       )}
     </article>
   );
