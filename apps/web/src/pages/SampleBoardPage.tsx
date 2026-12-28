@@ -1,3 +1,4 @@
+import type {PrintedBoard} from '@/components/boards/print/PrintSheet';
 import type {SampleBoard} from '@/components/boards/sample/sampleBoards';
 
 import {useState} from 'react';
@@ -11,6 +12,9 @@ import {BackLink, BoardMessage} from '@/components/boards/BoardFrame';
 import {BOARDS_PATH} from '@/components/boards/boardPaths';
 import {BoardSearch} from '@/components/boards/BoardSearch';
 import {keyPlacement, topOf} from '@/components/boards/placedItems';
+import {BoardPrint} from '@/components/boards/print/BoardPrint';
+import {PrintButton} from '@/components/boards/print/PrintButton';
+import {useBoardPrint} from '@/components/boards/print/useBoardPrint';
 import {SAMPLE_BOARDS} from '@/components/boards/sample/sampleBoards';
 import {loadSamplePhoto, SAMPLE_LINKS, useSampleBoard} from '@/components/boards/sample/useSampleBoard';
 import {useBoardBrowsing} from '@/components/boards/useBoardBrowsing';
@@ -42,9 +46,20 @@ function SampleBoardView({sample}: {sample: SampleBoard}) {
   const nextStep = useNextStep();
   const board = useSampleBoard(sample);
   const browsing = useBoardBrowsing();
+  const printing = useBoardPrint();
   const [notice, setNotice] = useState('');
   const {canvas, isPhone} = browsing;
   const {items, slots} = board;
+  const printedBoard: PrintedBoard = {
+    boardId: sample.id,
+    title: sample.title,
+    items,
+    slots,
+    carouselIndexes: browsing.carouselIndexes,
+    translation,
+    linkedBoards: SAMPLE_LINKS,
+  };
+  const printButton = <PrintButton isDisabled={items.length === 0} onClick={() => printing.choose()} />;
 
   function select(id: string | null) {
     browsing.setSelectedId(id);
@@ -71,13 +86,19 @@ function SampleBoardView({sample}: {sample: SampleBoard}) {
         <div className={classes.translation}>
           <TranslationSelect isCompact />
         </div>
+        {!isPhone && printButton}
         <ThemeToggle />
         {!isPhone && nextStep && (
           <Button component={Link} to={nextStep.to} size="md" className={classes.addButton}>
             {nextStep.label}
           </Button>
         )}
-        {isPhone && <div className={classes.searchRow}>{search}</div>}
+        {isPhone && (
+          <div className={classes.searchRow}>
+            {search}
+            {printButton}
+          </div>
+        )}
       </header>
 
       <div className={classes.sampleStrip}>
@@ -107,37 +128,38 @@ function SampleBoardView({sample}: {sample: SampleBoard}) {
         )}
       </div>
 
-      <PhotoLoaderContext value={loadSamplePhoto}>
-        <BoardCanvas
-          boardId={sample.id}
-          items={items}
-          slots={slots}
-          carouselIndexes={browsing.carouselIndexes}
-          onCarouselShow={browsing.showInCarousel}
-          translation={translation}
-          linkedBoards={SAMPLE_LINKS}
-          view={canvas.view}
-          setView={canvas.setView}
-          viewportRef={canvas.viewportRef}
-          viewportSize={canvas.viewportSize}
-          zoomBy={canvas.zoomBy}
-          selectedId={browsing.selectedId}
-          onSelect={select}
-          editing={{
-            onMove: board.place,
-            // Nothing is saved.
-            onMoved: () => undefined,
-            onKey: (item, change) => board.place(item.id, (now) => keyPlacement(now, change)),
-            onFront: (item) => board.place(item.id, {z: topOf(items) + 1}),
-          }}
-        >
-          {notice && (
-            <p className={classes.toast} role="status">
-              {notice}
-            </p>
-          )}
-        </BoardCanvas>
-      </PhotoLoaderContext>
+      <BoardCanvas
+        boardId={sample.id}
+        items={items}
+        slots={slots}
+        carouselIndexes={browsing.carouselIndexes}
+        onCarouselShow={browsing.showInCarousel}
+        translation={translation}
+        linkedBoards={SAMPLE_LINKS}
+        view={canvas.view}
+        setView={canvas.setView}
+        viewportRef={canvas.viewportRef}
+        viewportSize={canvas.viewportSize}
+        zoomBy={canvas.zoomBy}
+        selectedId={browsing.selectedId}
+        onSelect={select}
+        editing={{
+          onMove: board.place,
+          // Nothing is saved.
+          onMoved: () => undefined,
+          onKey: (item, change) => board.place(item.id, (now) => keyPlacement(now, change)),
+          onFront: (item) => board.place(item.id, {z: topOf(items) + 1}),
+          onPrint: (item) => printing.printItem(printedBoard, item),
+        }}
+      >
+        {notice && (
+          <p className={classes.toast} role="status">
+            {notice}
+          </p>
+        )}
+      </BoardCanvas>
+
+      <BoardPrint board={printedBoard} printing={printing} />
     </div>
   );
 }
@@ -157,5 +179,9 @@ export function SampleBoardPage() {
     );
   }
 
-  return <SampleBoardView key={sample.id} sample={sample} />;
+  return (
+    <PhotoLoaderContext value={loadSamplePhoto}>
+      <SampleBoardView key={sample.id} sample={sample} />
+    </PhotoLoaderContext>
+  );
 }

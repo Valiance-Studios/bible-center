@@ -23,13 +23,15 @@ interface ItemsPreviewProps {
   items: readonly PlacedItem[];
   /** Sizes the picture where it is shown, such as a card's top or a small one in a list. */
   className?: string;
+  /** Its shape, width over height, if not a card's. */
+  ratio?: number;
 }
 
 /** A small picture of a board: its dotted paper with these items drawn as blocks. Without any it is blank paper. */
-export function ItemsPreview({items, className = ''}: ItemsPreviewProps) {
+export function ItemsPreview({items, className = '', ratio}: ItemsPreviewProps) {
   return (
     <div className={[classes.preview, className].join(' ')} aria-hidden="true">
-      {previewBlocks(items).map((block) => (
+      {previewBlocks(items, ratio).map((block) => (
         <span
           key={block.id}
           className={[classes.block, blockClass(block.look)].join(' ')}
