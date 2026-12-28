@@ -1,5 +1,7 @@
+import type {Page} from '@playwright/test';
+
 import {expect, test} from '@playwright/test';
-import {uidOf} from '../../../scripts/emulator-admin.ts';
+import {blockAccount, savedPolicyChangeSeen, uidOf, updateUserRecord} from '../../../scripts/emulator-admin.ts';
 import {signInAsNewUser} from './support/auth';
 import {FUNCTION_RESULT_TIMEOUT_MS} from './support/functions';
 
@@ -39,6 +41,61 @@ test('the privacy policy is linked from the footer and the register screen', asy
   await expect(page.getByText(/^You must be 13 or older\./)).toBeVisible();
   await page.getByRole('link', {name: 'privacy policy'}).click();
   await expect(page).toHaveURL(/\/privacy$/);
+});
+
+test.describe('the notice that the privacy policy changed', () => {
+  /** Signs in someone who joined on this date. */
+  async function signInAsJoined(page: Page, joined: string) {
+    const user = await signInAsNewUser(page);
+    const uid = await uidOf(user.email);
+
+    await updateUserRecord(uid, {createdAt: new Date(joined)});
+    await page.goto('/');
+
+    return {...user, uid};
+  }
+
+  /** Waits until the user's record has been read, as the sample board only shows once it has. */
+  async function waitForSettings(page: Page) {
+    await page.goto('/boards');
+    await expect(page.getByRole('article').filter({hasText: 'Sample'})).toBeVisible();
+  }
+
+  const notice = (page: Page) => page.getByRole('region', {name: 'Privacy policy change'});
+
+  test('shows to someone who joined before, until they press Got it', async ({page}) => {
+    const {uid} = await signInAsJoined(page, '2026-12-01');
+
+    await expect(notice(page)).toContainText('Our privacy policy has changed. It now covers boards');
+    // Reading the policy is not the same as saying they have seen the notice.
+    await notice(page).getByRole('link', {name: 'Read the policy'}).click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await expect(page.getByText('Anything you delete can remain in backups for a time')).toBeVisible();
+    await notice(page).getByRole('button', {name: 'Got it'}).click();
+    await expect(notice(page)).toHaveCount(0);
+    await expect.poll(() => savedPolicyChangeSeen(uid)).toBe('2026-12-28');
+
+    await waitForSettings(page);
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test('does not show to someone who joined since', async ({page}) => {
+    await signInAsJoined(page, '2027-01-15');
+    await waitForSettings(page);
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test('goes for a blocked account too, until the page is loaded again', async ({page}) => {
+    const {uid, email} = await signInAsJoined(page, '2026-12-01');
+
+    await blockAccount(uid, email);
+    await page.reload();
+    await notice(page).getByRole('button', {name: 'Got it'}).click();
+    await expect(notice(page)).toHaveCount(0);
+    await page.reload();
+    await expect(notice(page)).toBeVisible();
+    expect(await savedPolicyChangeSeen(uid)).toBeNull();
+  });
 });
 
 test('someone deletes their account from the account menu, after typing delete', async ({page}) => {

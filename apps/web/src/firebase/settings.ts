@@ -7,15 +7,22 @@ export interface UserSettings {
   translationId?: string;
   /** Whether the user hid the sample board from their Boards page. */
   isSampleBoardHidden?: boolean;
+  /** The last privacy policy change whose notice the user has seen, by its `id` in `policyChange.ts`. */
+  policyChangeSeen?: string;
+  /** When the account was first seen, unless it has not signed in since that was first kept. */
+  createdAt?: Date;
 }
 
 export async function loadUserSettings(uid: string): Promise<UserSettings | null> {
   const snapshot = await getDoc(userRef(uid));
+  const createdAt: unknown = snapshot.get('createdAt');
 
   return snapshot.exists()
     ? {
         translationId: snapshot.get('translationId') as string | undefined,
         isSampleBoardHidden: snapshot.get('isSampleBoardHidden') === true,
+        policyChangeSeen: snapshot.get('policyChangeSeen') as string | undefined,
+        createdAt: createdAt instanceof Timestamp ? createdAt.toDate() : undefined,
       }
     : null;
 }
@@ -28,6 +35,11 @@ export async function saveTranslationChoice(uid: string, translationId: string):
 /** Hides the sample board from the user's Boards page, or shows it again. */
 export async function saveSampleBoardHidden(uid: string, isSampleBoardHidden: boolean): Promise<void> {
   await setDoc(userRef(uid), {isSampleBoardHidden}, {merge: true});
+}
+
+/** Remembers that the user has seen the notice of a privacy policy change. */
+export async function savePolicyChangeSeen(uid: string, policyChangeSeen: string): Promise<void> {
+  await setDoc(userRef(uid), {policyChangeSeen}, {merge: true});
 }
 
 /**

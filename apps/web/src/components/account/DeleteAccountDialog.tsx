@@ -57,6 +57,7 @@ export function DeleteAccountDialog({opened, onClose}: DeleteAccountDialogProps)
         <li>{email ? `your account, ${email}` : 'your account'}</li>
         <li>your highlights, bookmarks and notes</li>
         <li>your memory list and saved translation</li>
+        <li>your boards and their photos</li>
         <li>your upvotes and your reports</li>
       </ul>
       <Text>

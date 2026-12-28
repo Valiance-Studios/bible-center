@@ -1,0 +1,52 @@
+// Under the app bar, as `PolicyNotice.dc.html` on the canvas shows it.
+$phone-width: 900px;
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px 24px;
+  box-sizing: border-box;
+  max-width: 804px;
+  margin: 8px 180px 0 56px;
+  padding: 10px 10px 10px 18px;
+  border-radius: 6px;
+  background: var(--bc-panel);
+
+  @media (max-width: $phone-width) {
+    display: block;
+    max-width: none;
+    margin: 4px 16px 0;
+    padding: 14px 16px 10px;
+  }
+}
+
+.text {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+
+  @media (max-width: $phone-width) {
+    margin-bottom: 6px;
+  }
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.link {
+  padding: 11px 0;
+  color: var(--bc-accent);
+  font-size: 15px;
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+
+.button {
+  min-height: 44px;
+}

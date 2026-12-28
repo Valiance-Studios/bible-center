@@ -16,7 +16,8 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Simpler collection controls on My verses | Released (#51) |
 | Boards | Released: the data, rules, `deleteBoard`, the Boards page, and the board with photos, videos, text, verses and carousels, its limits and its phone layout (#53, #54, #56), and board links (#58). See [Boards](#boards) |
 | Sample board for everyone, signed in or not | Released (#67). See [Sample Boards](#sample-boards) |
-| The handle that moves a board's item, above it rather than over it | Built; released when its pull request merges. See [Boards](#boards) |
+| The handle that moves a board's item, above it rather than over it | Released (#68). See [Boards](#boards) |
+| Privacy policy covers boards, videos and backups, with a notice of the change | Built; released when its pull request merges. See [Privacy Policy Changes](#privacy-policy-changes) |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
 
@@ -94,6 +95,7 @@ To do when reached:
 | `PeopleOpen.dc.html` | Admins give roles, and block and unblock accounts, once sign-up is open |
 | `ReviewBlock.dc.html` | Admins block the account behind a reported verse, a report or a new topic |
 | `Privacy.dc.html` | The privacy policy |
+| `PolicyNotice.dc.html`, `PhonePolicyNotice.dc.html` | The notice that the privacy policy changed, under the app bar |
 | `DeleteAccount.dc.html` | Deleting your account from the account menu |
 | `BlockedAccount.dc.html` | What a blocked account sees wherever it would save |
 | `TwoStepSetup.dc.html` | Staff set up two-step sign-in from the Review or People page |
@@ -309,6 +311,7 @@ erDiagram
   USER_RECORD {
     string translationId "optional"
     boolean isSampleBoardHidden "optional"
+    string policyChangeSeen "optional, the change's date"
     timestamp createdAt "first sign-in, set once by the server"
     int annotationCount "see Write Limits"
     string annotationChange "the last one deleted"
@@ -1045,6 +1048,25 @@ sequenceDiagram
 
 `tests/functions/deleteAccount.spec.ts` and `apps/web/e2e/account.spec.ts` cover this.
 
+### Privacy Policy Changes
+
+Settled with the owner on December 28, 2026. The policy promises that a change to what is kept is shown at the next sign-in, so `PolicyNotice`, in `AppLayout`, tells people who joined before the change.
+
+```mermaid
+flowchart TD
+  change["policyChange.ts<br/>POLICY_CHANGE: id, joinedBefore, summary"] --> due{"shouldTell"}
+  record[("users/{uid}<br/>createdAt, policyChangeSeen")] -- "loadUserSettings, once signed in" --> due
+  due -- "Joined before it, not seen" --> notice["PolicyNotice, under the app bar"]
+  due -- "Joined since, or seen" --> none["Nothing shown"]
+  notice -- "Got it: savePolicyChangeSeen" --> record
+  notice -- "Got it, account blocked" --> visit["Hidden until the page is loaded again"]
+```
+
+- **Changing the policy:** set `POLICY_LAST_UPDATED` in `policyChange.ts` with every change. When what is kept changes, replace `POLICY_CHANGE` too, with a `joinedBefore` a little after the release, so nobody who joined just before it is missed; someone who joins just after may see a notice they did not need.
+- **What the policy says about backups** comes from the Google Cloud settings, not the code: Cloud Storage's soft delete keeps deleted photos for 7 days, and production's Firestore backups, daily and weekly, are kept for 14 weeks. Change the policy if those change.
+
+`apps/web/tests/policyChange.spec.ts`, `apps/web/e2e/account.spec.ts` and `tests/rules/users.spec.ts` cover this.
+
 ## Security
 
 This repository and the app are public, so assume hostile use. Vulnerabilities are reported privately through GitHub, as [SECURITY.md](SECURITY.md) describes.
@@ -1192,6 +1214,7 @@ Before finishing a change, check whether it touches a source below, and update t
 | [Authentication and Access](#authentication-and-access) | `firestore.rules`, `apps/web/src/stores/auth.ts`, `apps/web/src/firebase/access.ts`, `apps/web/src/pages/SignInPage.tsx` | Built |
 | [Two-Step Sign-In](#two-step-sign-in) | `firestore.rules`, `apps/web/src/firebase/twoStep.ts`, `apps/web/src/components/account/TwoStepSetup.tsx`, `apps/web/src/components/RoleGate.tsx`, `apps/web/src/stores/auth.ts`, `apps/functions/src/checkSignUpEmail.ts` | Built |
 | [Account Deletion](#account-deletion) | `apps/functions/src/deleteAccount.ts`, `apps/functions/src/userContent.ts`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/components/account/`, `apps/web/src/firebase/account.ts` | Built |
+| [Privacy Policy Changes](#privacy-policy-changes) | `apps/web/src/components/privacy/`, `apps/web/src/firebase/settings.ts`, `firestore.rules` | Built |
 | [Blocking](#blocking) | `apps/functions/src/`, `firestore.rules`, `apps/web/src/firebase/blocking.ts`, `apps/web/src/components/blocking/`, `apps/web/src/components/review/AccountLine.tsx`, `apps/web/src/components/people/BlockedAccounts.tsx` | Built |
 | [Bookmark Collections](#bookmark-collections), deleting one | `packages/core/src/collections.ts`, `apps/web/src/firebase/collections.ts`, `apps/web/src/components/collections/`, `apps/web/src/components/reader/BookmarkChoices.tsx`, `apps/web/src/components/myVerses/CollectionPicker.tsx`, `apps/functions/src/deleteCollection.ts`, `firestore.rules` | Built |
 | [Boards](#boards): [data model and adding a photo](#board-data), [saving on the board, reading board links and saving a carousel](#on-the-board), [sample boards](#sample-boards), [deleting a board](#deleting-a-board) | `packages/core/src/boards.ts`, `firestore.rules`, `storage.rules`, `apps/functions/src/deleteBoard.ts`, `apps/web/src/firebase/boards.ts`, `apps/web/src/firebase/boardItems.ts`, `apps/web/src/firebase/photos.ts`, `apps/web/src/components/boards/`, `apps/web/src/pages/BoardsPage.tsx`, `apps/web/src/pages/BoardPage.tsx`, `apps/web/src/pages/SampleBoardPage.tsx`, `apps/web/src/firebase/settings.ts` | Built |

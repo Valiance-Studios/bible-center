@@ -49,6 +49,7 @@ Other rules:
 - Pages showing data credit their source: OpenBible, STEP Bible, or the translation.
 - A page that cannot be loaded, or fails while showing, says so below the app bar, with "Try again", which reloads it.
 - The footer links About Bible Center and the privacy policy, at every width.
+- When what the privacy policy says is kept has changed, people who joined before then see a notice under the app bar saying what is new, with "Read the policy" and "Got it", as `PolicyNotice` shows. "Got it" hides it, which is remembered on the account; for a blocked account, only until the page is loaded again. An open board has its own bar and does not show it.
 - On phones, the menu button opens the phone menu: Search, Read, Topics, Memorize, Boards, and the sections of the Bible with their books. Account pages and deleting the account are only in the account menu.
 
 ## Pages

@@ -7,6 +7,7 @@ import {AboutDialog} from './AboutDialog';
 import {DeleteAccountDialog} from './account/DeleteAccountDialog';
 import {AccountMenu} from './AccountMenu';
 import {PhoneMenu} from './PhoneMenu';
+import {PolicyNotice} from './privacy/PolicyNotice';
 import {ThemeToggle} from './ThemeToggle';
 import classes from './AppLayout.module.scss';
 
@@ -80,6 +81,8 @@ export function AppLayout() {
       </nav>
 
       <PhoneMenu opened={menuOpened} onClose={() => setMenuOpened(false)} />
+
+      <PolicyNotice />
 
       <Outlet />
 
