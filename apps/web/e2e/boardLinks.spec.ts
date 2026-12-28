@@ -104,4 +104,18 @@ test('a board link opens another of your boards, is found by its title, and says
   await expect(edit).toBeHidden();
   await expect(page.getByRole('article', {name: 'Board link: Fruit of the Spirit'})).toBeVisible();
   await expect(gone).toHaveCount(0);
+
+  // On a phone, its handle and all its tools fit across the screen.
+  await page.setViewportSize({width: 390, height: 844});
+  await page.reload();
+  await page.getByRole('searchbox', {name: 'Search this board'}).fill('fruit');
+  await page.getByRole('button', {name: /^Board link Fruit of the Spirit/}).click();
+  const tools = page.getByRole('toolbar', {name: 'Actions for Board link: Fruit of the Spirit'});
+
+  await expect(tools.getByRole('link')).toHaveText(['Open'], {useInnerText: true});
+  await expect(tools.getByRole('button')).toHaveText(['', 'Edit', 'Front', 'Delete'], {useInnerText: true});
+  const box = await tools.boundingBox();
+
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
 });

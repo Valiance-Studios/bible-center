@@ -69,13 +69,48 @@ test.describe('signed out', () => {
 
     const tools = page.getByRole('toolbar');
 
-    await expect(tools.getByRole('button')).toHaveText(['Bring to front']);
+    // The handle comes first, with no text of its own.
+    await expect(tools.getByRole('button')).toHaveText(['', 'Bring to front'], {useInnerText: true});
     await verse.getByRole('button', {name: /^Move Verse/}).press('Delete');
     await expect(verse).toBeVisible();
 
     await page.getByRole('button', {name: 'Put everything back'}).click();
     await expect(page.getByRole('status')).toHaveText('Everything is back where it started.');
     expect(await placeOf(verse)).toEqual(start);
+  });
+
+  test('the handle appears above an item it is pointed at, and can be reached to drag it', async ({page}) => {
+    await page.goto('/boards/sample/psalm-23');
+
+    const photo = item(page, 'Photo: The Good Shepherd');
+    const start = await placeOf(photo);
+    const box = await photo.boundingBox();
+    const handle = await photo.getByRole('button', {name: /^Move Photo/}).boundingBox();
+
+    if (!box || !handle) {
+      throw new Error('The photo and its handle are not on screen.');
+    }
+
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    const isHandleAt = () =>
+      page.evaluate(([left, top]) => !!document.elementFromPoint(left, top)?.closest('[data-grip]'), [x, y] as const);
+
+    // It covers nothing of the item, and is out of the way until the item is pointed at.
+    expect(handle.y + handle.height).toBeLessThanOrEqual(box.y);
+    expect(await isHandleAt()).toBe(false);
+    await page.mouse.move(x, box.y + 40);
+    await expect.poll(isHandleAt).toBe(true);
+
+    // It stays as the pointer crosses the gap to it.
+    await page.mouse.move(x, y, {steps: 20});
+    expect(await isHandleAt()).toBe(true);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y + 30, {steps: 4});
+    await page.mouse.up();
+    await expect
+      .poll(() => placeOf(photo))
+      .toEqual([`${parseInt(start[0] ?? '') + 40}px`, `${parseInt(start[1] ?? '') + 30}px`]);
   });
 
   test('search opens the carousel at what it finds, and the board link opens the second board', async ({page}) => {
@@ -154,5 +189,6 @@ test.describe('on a phone', () => {
     await page.getByRole('button', {name: /^Move Text: Welcome/}).press('ArrowDown');
     await expect(page.getByRole('button', {name: 'Put everything back'})).toBeVisible();
     await expect(page.getByRole('link', {name: 'Sign in'})).toHaveCount(0);
+    await expect(page.getByRole('toolbar').getByRole('button')).toHaveText(['', 'Front'], {useInnerText: true});
   });
 });

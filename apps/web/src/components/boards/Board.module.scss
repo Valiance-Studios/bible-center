@@ -1,6 +1,10 @@
 // A board's page, as `Board.dc.html` and `BoardItemEditor.dc.html` on the canvas show it.
 $phone-width: 900px;
 
+// Over every item's frame, whose place in the stack is its own `z`. A selected item's handles go over the others'.
+$handle-layer: 2147483646;
+$selected-handle-layer: 2147483647;
+
 // The board's paper is dotted a little darker than its lines in light mode.
 :global([data-mantine-color-scheme='light']) .page {
   --board-dot: #c9d0dc;
@@ -345,29 +349,59 @@ $phone-width: 900px;
   transform-origin: 0 0;
 }
 
+// Without a `z-index`, so an item's frame and handles are stacked separately among the other items'.
 .item {
   position: absolute;
+  cursor: default;
+  user-select: none;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--bc-line);
   border-radius: 8px;
   background: var(--bc-field);
   box-shadow: var(--board-shadow);
-  cursor: default;
-  user-select: none;
+}
 
-  &:hover .grip {
+.selected .frame {
+  outline: 2px solid var(--bc-accent);
+  outline-offset: 3px;
+}
+
+// The handle that moves an item and, once it is selected, its tools. The gap below them is padding, so the pointer
+// can cross it from the item without losing them.
+.above {
+  position: absolute;
+  z-index: $handle-layer;
+  bottom: 100%;
+  left: -3px;
+  padding-bottom: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 0 100%;
+}
+
+// A playing video takes every press and there is no pointing on a phone, so its handle stays.
+.selected .above,
+.item:has(.player) .above,
+.above:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .item:hover .above {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 
-.selected {
-  outline: 2px solid var(--bc-accent);
-  outline-offset: 3px;
-
-  .grip {
-    opacity: 1;
-  }
+.selected .above {
+  z-index: $selected-handle-layer;
 }
 
 .tintYellow,
@@ -408,24 +442,19 @@ $phone-width: 900px;
 }
 
 .grip {
-  position: absolute;
-  z-index: 2;
-  top: 4px;
-  right: 4px;
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 44px;
   height: 44px;
   border-radius: 6px;
-  background: var(--bc-field);
-  box-shadow: var(--board-shadow);
   color: var(--bc-muted);
   cursor: grab;
-  opacity: 0;
 
-  &:focus-visible {
-    opacity: 1;
+  &:hover {
+    background: var(--bc-panel);
+    color: var(--bc-ink);
   }
 }
 
@@ -492,10 +521,6 @@ a.verseReference:hover {
 }
 
 .tools {
-  position: absolute;
-  z-index: 3;
-  bottom: calc(100% + 10px);
-  left: -3px;
   display: flex;
   gap: 4px;
   padding: 4px;
@@ -503,7 +528,6 @@ a.verseReference:hover {
   border-radius: 8px;
   background: var(--bc-field);
   box-shadow: 0 6px 18px rgba(15, 24, 48, 0.16);
-  transform-origin: 0 100%;
   white-space: nowrap;
 }
 
@@ -539,7 +563,7 @@ a.verseReference:hover {
   display: none;
 }
 
-// A board link's four tools, on a phone: short labels, no icons, closer together.
+// Short labels on a phone, and a board link's four tools closer together without icons.
 @media (max-width: $phone-width) {
   .compactTools {
     gap: 2px;
@@ -548,7 +572,7 @@ a.verseReference:hover {
       padding: 0 10px;
     }
 
-    svg {
+    .tool svg {
       display: none;
     }
   }
@@ -720,7 +744,7 @@ a.verseReference:hover {
 
 .resize {
   position: absolute;
-  z-index: 3;
+  z-index: $selected-handle-layer;
   right: -22px;
   bottom: -22px;
   display: flex;
@@ -1014,10 +1038,8 @@ a.verseReference:hover {
   white-space: nowrap;
 }
 
-// Clear of the grip in the corner.
 .carouselPosition {
   flex: none;
-  margin-right: 40px;
   color: var(--bc-muted);
   font-size: 13px;
 }
