@@ -16,6 +16,7 @@ import {usePhotoFile} from '../usePhotoFile';
 import {VersePassage} from '../VersePassage';
 import {VideoStill} from '../VideoStill';
 import {VIDEO_PROVIDER_NAMES, videoPageUrl, videoStillUrl} from '../videoLinks';
+import {openPrintWindow} from './openPrintWindow';
 import {fitPicture, inLayoutOrder} from './printLayout';
 import {whenDrawn} from './whenDrawn';
 import boardClasses from '../Board.module.scss';
@@ -246,7 +247,7 @@ export function PrintSheet({board, subject, onDone}: PrintSheetProps) {
         return;
       }
 
-      window.print();
+      openPrintWindow();
 
       // On phones, `print` returns, and `afterprint` can come, while the preview is still being drawn from this. The
       // next press or key on the page means the print window has gone.
