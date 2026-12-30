@@ -18,7 +18,7 @@ How Bible Center is designed, why, and where the work stands. This is the main h
 | Sample board for everyone, signed in or not | Released (#67). See [Sample Boards](#sample-boards) |
 | The handle that moves a board's item, above it rather than over it | Released (#68). See [Boards](#boards) |
 | Privacy policy covers boards, videos and backups, with a notice of the change | Released (#69). See [Privacy Policy Changes](#privacy-policy-changes) |
-| Printing a board, or one item from it | Built; released when its pull request merges. See [Printing](#printing) |
+| Printing a board, or one item from it | Released (#70). A fix for Safari, where it could do nothing, is released when its pull request merges. See [Printing](#printing) |
 | AI topic suggestions | After boards |
 | Plugins, paraphrase search (embeddings) | After V1, if there is demand |
 
@@ -782,11 +782,12 @@ flowchart TD
   failed -- "Print without it" --> sheet
   all -- Yes --> sheet["PrintSheet, unseen beside the app:<br/>a picture, a list or one item"]
   sheet --> drawn["whenDrawn: fonts and pictures are ready"]
-  drawn --> print["window.print"]
+  drawn --> print["openPrintWindow: window.print,<br/>or the print command in Safari"]
   print -- "The next press or key" --> gone["PrintSheet goes"]
 ```
 
 - **The sheet** (`PrintSheet`) is laid out on the page but not visible, so its fonts and pictures load, and its print styles put it on paper in the app's place. It carries the light theme's `data-mantine-color-scheme`, so it prints in light colors in dark mode too. It stays until the next press or key rather than going at `afterprint`, since phones can fire that while their preview is still being drawn from the page.
+- **Safari** gets the older `document.execCommand('print')` (`openPrintWindow`). Its `window.print` silently waits while any request is open, and Firestore keeps its connection open for a minute after each read or save. WebKit [fixed that](https://bugs.webkit.org/show_bug.cgi?id=136335) in November 2026, so this can go once the Safari versions in use have the fix.
 - **The picture** draws the same `BoardItemView` as the board, without its tools, so the two look alike. `fitPicture` in `printLayout.ts` fits it into the room that both US Letter and A4 have inside half-inch margins. Below 7-point text the dialog says it will print very small. A carousel shows the item it is open at.
 - **The list** goes in the order the board is laid out in (`inLayoutOrder`): by rows where a clear gap runs across the board, or by columns where one runs down it, and so on within each part. A carousel prints everything in it.
 - **The footer**, the board's title and the translation, repeats on each page as a table's footer does. A browser that does not repeat those shows it once, at the end.
