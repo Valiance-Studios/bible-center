@@ -278,7 +278,11 @@ function AccessCheckFailedPanel() {
           size="md"
           radius="xl"
           loading={busy}
-          onClick={() => void run(async () => void (await recheckAccess()))}
+          onClick={() =>
+            void run(async () => {
+              await recheckAccess();
+            })
+          }
         >
           Check again
         </Button>
